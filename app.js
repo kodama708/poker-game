@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261214232349';
+const APP_VERSION = '20261214233752';
 // iPhone のホーム画面アプリは古い版を覚えていることがあるので、開いたときに新しい版があれば読み直す
 (async () => {
   try {
@@ -573,8 +573,8 @@ function analyze(hands) {
     }
     for (const a of h.actions) if (a.seat === h.hero.seat && a.st >= 1) { if (a.act === 'bet' || a.act === 'raise') S.aggr++; else if (a.act === 'call') S.calls++; }
     S.net += h.result.heroNet;
-    const g = h.grade;
-    if (g && g.mark) {
+    for (const g of (h.grades || (h.grade ? [h.grade] : []))) {
+      if (!g || !g.mark) continue;
       S.graded++; S.marks[g.mark]++;
       if (g.mark === '✕') { const k = `${g.pos} の ${g.hand}`; S.misses[k] = (S.misses[k] || 0) + 1; }
     }
@@ -731,48 +731,72 @@ const ACT_JA = { raise: 'レイズ', call: 'コール', fold: 'フォールド' 
 const markOf = (f) => f >= 0.9 ? ['◎', 'good'] : f >= 0.1 ? ['○', 'ok'] : ['✕', 'bad'];
 const pctTxt = (f) => Math.round(f * 100) + '%';
 
+// プリフロップの流れを、表の名前の形（例：UTG_RFI_BTN_3bet）にする
+const LV = ['RFI', '3bet', '4bet', '5bet', '6bet'];
+const LV_JA = { RFI: 'レイズ', '3bet': '3ベット', '4bet': '4ベット', '5bet': '5ベット', '5bet_small': '5ベット', '6bet': '6ベット' };
+function preflopHistory() {
+  const acts = (G.hist ? G.hist.actions : []).filter(a => a.st === 0 && a.act !== 'sb' && a.act !== 'bb');
+  const toks = [], ja = [], acted = new Set(); let raises = 0, limp = false;
+  for (const a of acts) {
+    if (a.act === 'fold') { if (acted.has(a.seat)) { toks.push([`${a.pos}_fold`]); ja.push(`${a.pos} フォールド`); } continue; }
+    if (a.act === 'check') continue;
+    acted.add(a.seat);
+    if (a.act === 'call') { if (!raises) limp = true; toks.push([`${a.pos}_call`]); ja.push(`${a.pos} コール`); continue; }
+    raises++;
+    const lv = LV[raises - 1] || '6bet';
+    // 5ベットは「オールイン」と「小さめ」の2種類の表がある
+    toks.push(lv === '5bet' ? (a.allIn ? [`${a.pos}_5bet`, `${a.pos}_5bet_small`] : [`${a.pos}_5bet_small`, `${a.pos}_5bet`]) : [`${a.pos}_${lv}`]);
+    ja.push(`${a.pos} ${LV_JA[lv]}`);
+  }
+  // 候補の組み合わせ（5ベットの種類の違い）を全部作る
+  let keys = [''];
+  for (const t of toks) keys = keys.flatMap(k => t.map(x => k ? k + '_' + x : x));
+  return { keys, ja: ja.join(' → '), limp, raises };
+}
+function findSpot(pos) {
+  const H = preflopHistory();
+  if (!PREFLOP || !PREFLOP.spots) return { H, spot: null };
+  for (const k of H.keys) { const sp = PREFLOP.spots[pos + '|' + k]; if (sp) return { H, spot: sp, key: pos + '|' + k }; }
+  return { H, spot: null };
+}
+
 function gradePreflop(kind) {
   if (G.mode !== 'practice') return;
   const me = G.players[ME], pos = posOf(ME), h = handClass(me.cards[0], me.cards[1]);
-  if (G.humanActedPre) return;
-  G.humanActedPre = true;
+  const first = !G.humanActedPre; G.humanActedPre = true;
   const tag = '<span class="tag">プリフロップ</span>';
-  const rec = (spot, mark, fr) => { if (G.hist) G.hist.grade = { spot, mark, kind, hand: h, pos, fr }; };
-  const none = (why) => { rec('none', null); return setScore(`${tag}<span class="none">採点なし（${why}）</span>`); };
-  const acts = G.preActs;                                   // 自分より前の、自分から参加した行動
-  const raises = acts.filter(a => a.kind === 'raise'), calls = acts.filter(a => a.kind === 'call');
+  const rec = (spot, mark, fr) => {
+    if (!G.hist) return;
+    const g = { spot, mark, kind, hand: h, pos, fr };
+    (G.hist.grades = G.hist.grades || []).push(g);
+    if (!G.hist.grade || (!G.hist.grade.mark && mark)) G.hist.grade = g;
+  };
+  const show = (html) => first ? setScore(html) : setScore(html, G.scoreSub);
+  const none = (why) => { rec('none', null); return show(`${tag}<span class="none">採点なし（${why}）</span>`); };
+  const { H, spot, key } = findSpot(pos);
+  const scene = H.ja ? `（${H.ja} のあと）` : '';
 
-  // 1) 前の全員が降りて、自分が最初に参加する場面
-  if (!acts.length) {
-    if (pos === 'BB') return none('BB は表の対象外のため');
-    if (PREFLOP && PREFLOP.rfi[pos]) {
-      const fR = PREFLOP.rfi[pos].raise[h] || 0;
-      const f = { raise: fR, call: 0, fold: 1 - fR }[kind];
-      const [m, c] = markOf(f); rec('rfi', m, { raise: fR });
-      return setScore(`${tag}<span class="mark ${c}">${m}</span><span>${pos} の ${h}：表ではレイズ ${pctTxt(fR)}・フォールド ${pctTxt(1 - fR)}` +
-        (kind === 'call' ? '（表ではコールで入らない）' : '') + `</span>`);
-    }
-    // 表が読めていないときは、前の PokerTube の表で採点
+  if (!PREFLOP || !PREFLOP.spots) {
+    // 表が読めていないときは、前の PokerTube の表で「最初に参加する場面」だけ採点
+    if (H.ja || pos === 'BB' || !first) return none('この場面の表は、鍵を設定すると使えます');
     const inR = CHART_SETS[pos].has(h);
     const good = pos === 'SB' ? (inR ? kind !== 'fold' : kind === 'fold') : (inR ? kind === 'raise' : kind === 'fold');
     const why = inR ? (pos === 'SB' ? 'レイズかコールで参加する手' : 'レイズで参加する手') : 'フォールドする手';
     rec('rfi-pokertube', good ? '◎' : '✕');
-    return setScore(`${tag}<span class="mark ${good ? 'good' : 'bad'}">${good ? '◎' : '✕'}</span><span>${pos} の ${h} は、表では${why}（PokerTube）</span>`);
+    return show(`${tag}<span class="mark ${good ? 'good' : 'bad'}">${good ? '◎' : '✕'}</span><span>${pos} の ${h} は、表では${why}（PokerTube）</span>`);
   }
-
-  // 2) 1人だけがレイズして、ほかは全員降りている場面
-  if (raises.length === 1 && !calls.length) {
-    const op = posOf(raises[0].id);
-    const spot = PREFLOP && PREFLOP.vsOpen[`${pos}_vs_${op}`];
-    if (!PREFLOP) return none('この場面の表は、鍵を設定すると使えます');
-    if (!spot) return none(`${pos} が ${op} のレイズを受ける表がないため`);
-    const fR = spot.raise[h] || 0, fC = spot.call[h] || 0, fF = Math.max(0, 1 - fR - fC);
-    const f = { raise: fR, call: fC, fold: fF }[kind];
-    const [m, c] = markOf(f); rec('vsOpen-' + op, m, { raise: fR, call: fC });
-    return setScore(`${tag}<span class="mark ${c}">${m}</span><span>${pos} の ${h}（${op} のレイズに対して）：` +
-      `表ではレイズ ${pctTxt(fR)}・コール ${pctTxt(fC)}・フォールド ${pctTxt(fF)}</span>`);
-  }
-  return none(calls.length ? '前に参加した人がいるため' : '2回以上レイズされているため');
+  if (H.limp) return none('リンプ（最低額だけで参加）が入った場面の表はないため');
+  if (!H.ja && pos === 'BB') return none('BB は表の対象外のため');
+  if (!spot) return none(`この流れ（${H.ja || '最初に参加'}）の表がないため`);
+  // 自分がその前にとった行動が、表では「ほぼしない」ものだったら、この先は表の外
+  const prev = G.hist.grades && G.hist.grades.length ? G.hist.grades[G.hist.grades.length - 1] : null;
+  if (prev && prev.fr && prev.mark === '✕') return none('前の行動が表と違うので、この場面は表の外です');
+  const fR = (spot.r[h] || 0) / 100, fC = (spot.c[h] || 0) / 100, fF = Math.max(0, 1 - fR - fC);
+  const f = { raise: fR, call: fC, fold: fF }[kind];
+  const [m, c] = markOf(f); rec(key, m, { raise: fR, call: fC });
+  const parts = [`レイズ ${pctTxt(fR)}`]; if (H.ja) parts.push(`コール ${pctTxt(fC)}`); parts.push(`フォールド ${pctTxt(fF)}`);
+  return show(`${tag}<span class="mark ${c}">${m}</span><span>${pos} の ${h}${scene}：表では${parts.join('・')}` +
+    (!H.ja && kind === 'call' ? '（表ではコールで入らない）' : '') + `</span>`);
 }
 
 // =========================================================
@@ -873,9 +897,8 @@ function humanAct(kind, to) {
   const me = G.players[ME];
   if (G.players[G.toAct] !== me) return;
   if (G.mode === 'practice') {
-    if (G.street === 0 && !G.humanActedPre) gradePreflop(kind);
-    else if (G.scoreMain) setScore(undefined, `この行動（${kindName(kind)}）は採点なし：` +
-      (G.street === 0 ? 'レイズし返された後の場面は対象外' : 'フロップ以降は対象外'));
+    if (G.street === 0) gradePreflop(kind);
+    else if (G.scoreMain) setScore(undefined, `この行動（${kindName(kind)}）は採点なし：フロップ以降は対象外`);
   }
   hideControls();
   doAction(me, kind, to);

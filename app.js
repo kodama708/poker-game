@@ -584,11 +584,11 @@ function render() {
   G.players.forEach((p, i) => {
     const k = (i - ME + NSEAT) % NSEAT;
     const [x, y] = SEAT_XY[k];
-    const cls = ['seat', p.human ? 'me' : '', p.folded ? 'folded' : '', (!G.handOver && G.toAct === i && canAct(p)) ? 'turn' : ''].join(' ');
+    const cls = ['seat', p.human ? 'me' : '', p.folded ? 'folded' : '', (G.handOver && p.win > 0) ? 'winner' : '', (!G.handOver && G.toAct === i && canAct(p)) ? 'turn' : ''].join(' ');
     let mini = '';
     if (!p.human && !p.folded && p.cards.length) mini = `<div class="mini">${p.showCards ? p.cards.map(c => cardHTML(c)).join('') : cardHTML(null, 'back') + cardHTML(null, 'back')}</div>`;
     html += `<div class="${cls}" style="left:${x}%;top:${y}%">
-      ${p.last ? `<div class="bubble">${p.last}</div>` : ''}
+      ${(G.handOver && p.win > 0) ? `<div class="bubble win">勝ち ＋${fmtBB(p.win)}</div>` : (p.last ? `<div class="bubble">${p.last}</div>` : '')}
       <div class="pos">${posOf(i)}</div>
       <div class="stk">${fmtBB(p.stack)}</div>
       ${!p.human && G.showType ? `<div class="typ">${p.type}</div>` : (p.human ? '<div class="typ">あなた</div>' : '')}
@@ -597,7 +597,14 @@ function render() {
     if (i === G.button) { const [dx, dy] = BTN_XY[k]; html += `<div class="dealer" style="left:${dx}%;top:${dy}%">D</div>`; }
   });
   const cp = collectedPot();
-  html += `<div class="potBox">${cp > 0 ? chipStack(cp, true) : ''}<div><small>ポット</small><b>${fmtBB(cp)}</b></div></div>`;
+  const winners = G.handOver ? G.players.filter(p => p.win > 0) : [];
+  if (winners.length) {
+    const rows = winners.map(w => `<div class="wrow"><b>${w.human ? 'あなた' : posOf(w.id)} の勝ち</b>` +
+      `<span>${w.res && G.street === 4 ? HAND_NAMES[w.res.cat] + '　' : ''}＋${fmtBB(w.win)}BB</span></div>`).join('');
+    html += `<div class="potBox result">${chipStack(winners.reduce((a, w) => a + w.win, 0), true)}<div>${rows}</div></div>`;
+  } else {
+    html += `<div class="potBox">${cp > 0 ? chipStack(cp, true) : ''}<div><small>ポット</small><b>${fmtBB(cp)}</b></div></div>`;
+  }
   seats.innerHTML = html;
 }
 

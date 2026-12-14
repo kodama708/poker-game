@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261214234231';
+const APP_VERSION = '20261215001149';
 // iPhone のホーム画面アプリは古い版を覚えていることがあるので、開いたときに新しい版があれば読み直す
 (async () => {
   try {
@@ -494,7 +494,12 @@ function recordHand() {
     heroNet: G.players[ME].stack - h.hero.start,
     heroWent: G.players[ME].folded ? 'fold' : (G.street === 4 ? 'showdown' : 'won'),
   };
-  const a = getPending(); a.push(h); setPending(a);
+  if (!h.evalRunning) queueHist(h);
+}
+function queueHist(h) {
+  if (h._queued) return; h._queued = true;
+  const copy = Object.assign({}, h); delete copy._queued; delete copy.evalRunning;
+  const a = getPending(); a.push(copy); setPending(a);
   if (a.length >= SEND_EVERY) sendPending();
 }
 let sending = false;
@@ -556,7 +561,7 @@ async function loadAllHands() {
 
 function analyze(hands) {
   const S = { n: hands.length, vpip: 0, pfr: 0, opp3: 0, did3: 0, sawFlop: 0, wtsd: 0, wsd: 0, aggr: 0, calls: 0, net: 0,
-    marks: { '◎': 0, '○': 0, '✕': 0 }, graded: 0, misses: {} };
+    marks: { '◎': 0, '○': 0, '✕': 0 }, graded: 0, misses: {}, simMarks: { '◎': 0, '○': 0, '✕': 0 }, simGraded: 0 };
   for (const h of hands) {
     const mine = h.actions.filter(a => a.seat === h.hero.seat && a.st === 0 && a.act !== 'sb' && a.act !== 'bb');
     if (mine.some(a => a.act === 'call' || a.act === 'raise' || a.act === 'bet')) S.vpip++;
@@ -577,6 +582,7 @@ function analyze(hands) {
     S.net += h.result.heroNet;
     for (const g of (h.grades || (h.grade ? [h.grade] : []))) {
       if (!g || !g.mark) continue;
+      if (g.spot === 'sim') { S.simGraded++; S.simMarks[g.mark]++; continue; }
       S.graded++; S.marks[g.mark]++;
       if (g.mark === '✕') { const k = `${g.pos} の ${g.hand}`; S.misses[k] = (S.misses[k] || 0) + 1; }
     }
@@ -635,7 +641,13 @@ function renderStats() {
       <div class="scard"><small>○</small><b>${S.marks['○']}</b><small>${pcTxt(S.marks['○'], S.graded)}</small></div>
       <div class="scard"><small>✕</small><b class="minus">${S.marks['✕']}</b><small>${pcTxt(S.marks['✕'], S.graded)}</small></div>
     </div>
-    <p class="status">間違えやすい手：${misses.length ? misses.map(([k, n]) => `${k}（${n}回）`).join('、') : 'まだありません'}</p>` : '<p class="status">まだ採点された行動がありません</p>'}`;
+    <p class="status">間違えやすい手：${misses.length ? misses.map(([k, n]) => `${k}（${n}回）`).join('、') : 'まだありません'}</p>` : '<p class="status">まだ採点された行動がありません</p>'}
+    <h3>目安の採点（フロップ以降・このアプリの相手に対して）</h3>
+    ${S.simGraded ? `<div class="sgrid three">
+      <div class="scard"><small>◎</small><b class="plus">${S.simMarks['◎']}</b><small>${pcTxt(S.simMarks['◎'], S.simGraded)}</small></div>
+      <div class="scard"><small>○</small><b>${S.simMarks['○']}</b><small>${pcTxt(S.simMarks['○'], S.simGraded)}</small></div>
+      <div class="scard"><small>✕</small><b class="minus">${S.simMarks['✕']}</b><small>${pcTxt(S.simMarks['✕'], S.simGraded)}</small></div>
+    </div>` : '<p class="status">まだありません</p>'}`;
 }
 
 // =========================================================
@@ -1117,13 +1129,39 @@ function kindName(kind) {
   return G.currentBet === 0 ? 'ベット' : 'レイズ';
 }
 
+// フロップ以降：1,000回のシミュレーションで「一番いい行動と比べて何BB損したか」を出す（裏で計算）
+const SIM_N = 1000, SIM_OK = 1, SIM_BAD = 3;   // 境目：1BB 以内 ◎、3BB まで ○、それより多く損 ✕
+const STREET_JA = ['プリフロップ', 'フロップ', 'ターン', 'リバー'];
+function gradeBySim(kind, to) {
+  const h = G.hist; if (!h) return;
+  const snap = snapshotForEval(kind, to), street = G.street, handNo = G.handNo, label = kindName(kind);
+  h.evalRunning = (h.evalRunning || 0) + 1;
+  const tag = `<span class="tag">${STREET_JA[street]}・目安</span>`;
+  const line = (html) => { if (G.handNo !== handNo) return; if (G.scoreMain) setScore(undefined, html); else setScore(html, ''); };
+  line(`${tag}<span class="none">この行動（${label}）を計算中…</span>`);
+  evaluateDecision(snap, SIM_N, (res) => {
+    const best = res.reduce((a, b) => b.ev > a.ev ? b : a);
+    const mine = res.find(o => o.kind === kind && (kind !== 'raise' || o.to === to)) || res.find(o => o.kind === kind);
+    if (mine) {
+      const loss = Math.max(0, (best.ev - mine.ev) / BB);
+      const [m, c] = loss <= SIM_OK ? ['◎', 'good'] : loss <= SIM_BAD ? ['○', 'ok'] : ['✕', 'bad'];
+      (h.grades = h.grades || []).push({ spot: 'sim', street, mark: m, kind, loss: Math.round(loss * 10) / 10,
+        evs: res.map(o => ({ a: o.label, ev: Math.round(o.ev / BB * 10) / 10 })) });
+      const list = res.map(o => `${o.label} ${o.ev >= 0 ? '+' : ''}${fmtBB(o.ev)}`).join('・');
+      line(`${tag}<span class="mark ${c}">${m}</span><span>${label}：一番いい行動との差 ${loss.toFixed(1)}BB<br><small>${list}（BB、このアプリの相手に対して）</small></span>`);
+    }
+    h.evalRunning--;
+    if (!h.evalRunning && h.result) queueHist(h);
+  });
+}
+
 function humanAct(kind, to) {
   if (G.handOver) return;
   const me = G.players[ME];
   if (G.players[G.toAct] !== me) return;
   if (G.mode === 'practice') {
     if (G.street === 0) gradePreflop(kind);
-    else if (G.scoreMain) setScore(undefined, `この行動（${kindName(kind)}）は採点なし：フロップ以降は対象外`);
+    else gradeBySim(kind, to);
   }
   hideControls();
   doAction(me, kind, to);

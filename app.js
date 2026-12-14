@@ -291,7 +291,16 @@ function doAction(p, kind, raiseTo) {
   loop();
 }
 
-function nextStreet() {
+// 各席の前のチップを真ん中のポットへ動かしてから、次へ進む
+function collectThen(fn) {
+  const chips = document.querySelectorAll('.betchip');
+  if (!chips.length) return fn();
+  requestAnimationFrame(() => chips.forEach(c => { c.style.left = '50%'; c.style.top = '50%'; c.style.opacity = '0'; }));
+  later(fn, 420);
+}
+
+function nextStreet() { collectThen(nextStreetNow); }
+function nextStreetNow() {
   for (const p of G.players) { p.bet = 0; p.acted = false; }
   G.currentBet = 0; G.minRaise = BB;
   G.street++;
@@ -306,7 +315,9 @@ function nextStreet() {
 }
 
 // ---------- 決着 ----------
-function finishByFold() {
+function finishByFold() { collectThen(finishByFoldNow); }
+function finishByFoldNow() {
+  for (const p of G.players) p.bet = 0;
   const w = inHand()[0];
   const pot = potTotal();
   w.stack += pot; w.win = pot;
@@ -473,7 +484,9 @@ function showControls() {
   $('mainBtns').classList.remove('hidden'); $('afterBtns').classList.add('hidden');
   $('raisePanel').classList.add('hidden');
   $('bFold').disabled = toCall <= 0; $('bCall').disabled = false;
-  $('bCall').textContent = toCall <= 0 ? 'チェック' : (toCall >= me.stack ? `オールイン ${fmtBB(me.stack + me.bet)}` : `コール ${fmtBB(toCall)}`);
+  const after = fmtBB(potTotal() + Math.min(toCall, me.stack));
+  $('bCall').innerHTML = toCall <= 0 ? 'チェック' : (toCall >= me.stack ? `オールイン ${fmtBB(me.stack + me.bet)}` : `コール ${fmtBB(toCall)}`) +
+    (toCall > 0 ? `<small>合計 ${after}BB</small>` : '');
   const canRaise = me.bet + me.stack > G.currentBet;
   $('bRaise').disabled = !canRaise;
   $('bRaise').textContent = G.currentBet === 0 ? 'ベット' : 'レイズ';
@@ -551,10 +564,19 @@ function cardHTML(c, extra = '') {
   return `<div class="card ${red ? 'r' : ''} ${extra}"><span>${RANKS[c.r - 2] === 'T' ? '10' : RANKS[c.r - 2]}</span><span class="s">${SUITS[c.s]}</span></div>`;
 }
 
+// チップの絵：額が大きいほど枚数が増え、色も変わる
+function chipColor(c) { return c < BB ? 'w' : c < 5 * BB ? 'r' : c < 20 * BB ? 'g' : c < 60 * BB ? 'k' : 'p'; }
+function chipStack(c, big = false) {
+  const n = c < BB ? 1 : c < 5 * BB ? 2 : c < 20 * BB ? 3 : c < 60 * BB ? 4 : 5;
+  let h = '';
+  for (let i = 0; i < n; i++) h += `<i class="chip ${chipColor(c)}" style="bottom:${i * (big ? 4 : 3)}px"></i>`;
+  return `<span class="stack ${big ? 'big' : ''}" style="height:${(big ? 24 : 18) + (n - 1) * (big ? 4 : 3)}px">${h}</span>`;
+}
+function collectedPot() { return G.players.reduce((s, p) => s + p.total - p.bet, 0); }
+
 function render() {
   $('handNo').textContent = `ハンド ${G.handNo}`;
   $('board').innerHTML = [0, 1, 2, 3, 4].map(i => cardHTML(G.board[i])).join('');
-  $('pot').textContent = `ポット ${fmtBB(potTotal())}BB`;
   const me = G.players[ME];
   $('myHand').innerHTML = me.cards.length ? me.cards.map(c => cardHTML(c)).join('') : cardHTML(null) + cardHTML(null);
 
@@ -571,9 +593,11 @@ function render() {
       <div class="stk">${fmtBB(p.stack)}</div>
       ${!p.human && G.showType ? `<div class="typ">${p.type}</div>` : (p.human ? '<div class="typ">あなた</div>' : '')}
       ${mini}</div>`;
-    if (p.bet > 0) { const [bx, by] = BET_XY[k]; html += `<div class="betchip" style="left:${bx}%;top:${by}%">${fmtBB(p.bet)}</div>`; }
+    if (p.bet > 0) { const [bx, by] = BET_XY[k]; html += `<div class="betchip" style="left:${bx}%;top:${by}%">${chipStack(p.bet)}<b>${fmtBB(p.bet)}</b></div>`; }
     if (i === G.button) { const [dx, dy] = BTN_XY[k]; html += `<div class="dealer" style="left:${dx}%;top:${dy}%">D</div>`; }
   });
+  const cp = collectedPot();
+  html += `<div class="potBox">${cp > 0 ? chipStack(cp, true) : ''}<div><small>ポット</small><b>${fmtBB(cp)}</b></div></div>`;
   seats.innerHTML = html;
 }
 

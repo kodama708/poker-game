@@ -200,7 +200,7 @@ function newDeck() {
 }
 
 function startGame(mode) {
-  G.token++; G.mode = mode; G.showType = $('optShowType').checked; G.handNo = 0;
+  G.token++; G.mode = mode; G.showType = false; updateTypeBtn(); G.handNo = 0;
   G.players = Array.from({ length: NSEAT }, (_, i) => newPlayer(i));
   G.button = rndInt(0, NSEAT - 1);
   $('start').classList.add('hidden'); $('game').classList.remove('hidden');
@@ -606,6 +606,8 @@ function render() {
 // =========================================================
 document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => startGame(b.dataset.mode));
 $('btnBack').onclick = () => { G.token++; G.handOver = true; $('game').classList.add('hidden'); $('start').classList.remove('hidden'); };
+function updateTypeBtn() { $('btnType').textContent = G.showType ? '型を隠す' : '型を見る'; $('btnType').classList.toggle('on', G.showType); }
+$('btnType').onclick = () => { G.showType = !G.showType; updateTypeBtn(); render(); };
 $('bFold').onclick = () => humanAct('fold');
 $('bCall').onclick = () => humanAct('call');
 $('bRaise').onclick = () => openRaise();

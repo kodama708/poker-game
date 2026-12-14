@@ -98,3 +98,6 @@ header{display:flex;align-items:center;justify-content:space-between;padding:8px
 .sliderRow input{flex:1}
 .raiseConfirmRow{display:flex;gap:8px}
 #msg{min-height:20px;margin-top:8px;text-align:center;color:var(--muted);font-size:14px}
+
+.pill{border:1px solid #3c5446;border-radius:14px;padding:4px 10px;font-size:13px}
+.pill.on{background:#2a3d32;color:var(--text)}

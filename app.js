@@ -472,7 +472,7 @@ function showControls() {
   const me = G.players[ME], toCall = G.currentBet - me.bet;
   $('mainBtns').classList.remove('hidden'); $('afterBtns').classList.add('hidden');
   $('raisePanel').classList.add('hidden');
-  $('bFold').disabled = toCall <= 0;
+  $('bFold').disabled = toCall <= 0; $('bCall').disabled = false;
   $('bCall').textContent = toCall <= 0 ? 'チェック' : (toCall >= me.stack ? `オールイン ${fmtBB(me.stack + me.bet)}` : `コール ${fmtBB(toCall)}`);
   const canRaise = me.bet + me.stack > G.currentBet;
   $('bRaise').disabled = !canRaise;

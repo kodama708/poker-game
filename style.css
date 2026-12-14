@@ -76,8 +76,10 @@ header{display:flex;align-items:center;justify-content:space-between;padding:8px
   display:flex;align-items:center;justify-content:center}
 
 /* 採点 */
-#score{min-height:40px;margin:4px 12px;padding:8px 12px;border-radius:10px;background:var(--panel);
-  font-size:14px;display:flex;align-items:center;gap:10px}
+#score{min-height:40px;margin:4px 12px;padding:8px 12px;border-radius:10px;background:var(--panel);font-size:14px}
+#score .srow{display:flex;align-items:center;gap:10px}
+#score .ssub{margin-top:4px;font-size:12px;color:var(--muted)}
+#score .tag{font-size:11px;border:1px solid #3c5446;border-radius:8px;padding:1px 6px;color:var(--muted);white-space:nowrap}
 #score:empty{visibility:hidden}
 #score .mark{font-size:24px;font-weight:700}
 #score .mark.good{color:#7fd18b} #score .mark.bad{color:#ef6b5b} #score .mark.ok{color:var(--accent)}

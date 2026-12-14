@@ -230,7 +230,7 @@ function startHand(first) {
   postChips(G.players[bbI], BB);
   G.currentBet = BB; G.minRaise = BB;
   G.toAct = next(bbI);
-  $('score').innerHTML = ''; $('msg').textContent = '';
+  G.scoreMain = ''; setScore('', ''); $('msg').textContent = '';
   render();
   later(loop, 300);
 }
@@ -449,6 +449,12 @@ function cpuPostflop(p) {
 // =========================================================
 // 採点（練習モード・自分が最初に参加する場面だけ）
 // =========================================================
+function setScore(main, sub) {
+  if (main !== undefined) G.scoreMain = main;
+  G.scoreSub = sub || '';
+  $('score').innerHTML = G.scoreMain ? `<div class="srow">${G.scoreMain}</div>` + (G.scoreSub ? `<div class="ssub">${G.scoreSub}</div>` : '') : '';
+}
+
 function gradePreflop(kind) {
   if (G.mode !== 'practice') return;
   const me = G.players[ME], pos = posOf(ME), h = handClass(me.cards[0], me.cards[1]);
@@ -456,7 +462,7 @@ function gradePreflop(kind) {
   G.humanActedPre = true;
   if (G.potOpened || !CHART_SETS[pos]) {
     const why = G.potOpened ? '前の人が先に参加しているため' : 'BB は表の対象外のため';
-    $('score').innerHTML = `<span class="none">採点なし（${why}）</span>`;
+    setScore(`<span class="tag">プリフロップ</span><span class="none">採点なし（${why}）</span>`);
     return;
   }
   const inR = CHART_SETS[pos].has(h);
@@ -470,8 +476,8 @@ function gradePreflop(kind) {
     if (kind === 'call' && inR) why += '（表ではコールで入らない）';
   }
   // 混ぜる手（○）は、割合つきの表に差し替えたら出す
-  $('score').innerHTML = `<span class="mark ${good ? 'good' : 'bad'}">${good ? '◎' : '✕'}</span>` +
-    `<span>${pos} の ${h} は、表では${why}</span>`;
+  setScore(`<span class="tag">プリフロップ</span><span class="mark ${good ? 'good' : 'bad'}">${good ? '◎' : '✕'}</span>` +
+    `<span>${pos} の ${h} は、表では${why}</span>`);
 }
 
 // =========================================================
@@ -541,11 +547,22 @@ function setRaise(to) {
   [...$('raiseChoices').children].forEach(b => b.classList.toggle('sel', +b.dataset.to === raiseState.to));
 }
 
+function kindName(kind) {
+  const toCall = G.currentBet - G.players[ME].bet;
+  if (kind === 'fold') return 'フォールド';
+  if (kind === 'call') return toCall > 0 ? 'コール' : 'チェック';
+  return G.currentBet === 0 ? 'ベット' : 'レイズ';
+}
+
 function humanAct(kind, to) {
   if (G.handOver) return;
   const me = G.players[ME];
   if (G.players[G.toAct] !== me) return;
-  if (G.street === 0) gradePreflop(kind);
+  if (G.mode === 'practice') {
+    if (G.street === 0 && !G.humanActedPre) gradePreflop(kind);
+    else if (G.scoreMain) setScore(undefined, `この行動（${kindName(kind)}）は採点なし：` +
+      (G.street === 0 ? '相手のレイズを受けた場面は対象外' : 'フロップ以降は対象外'));
+  }
   hideControls();
   doAction(me, kind, to);
 }

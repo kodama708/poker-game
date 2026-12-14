@@ -137,3 +137,18 @@ header{display:flex;align-items:center;justify-content:space-between;padding:8px
 .tmap .axx{left:0;right:0;bottom:4px;text-align:center} .tmap .axy{left:50%;top:4px;transform:translateX(-50%)}
 .pend{font-size:11px;color:var(--accent)}
 .sgrid.three{grid-template-columns:1fr 1fr 1fr}
+
+/* 勝ち役の5枚・暗くするカード */
+.card.win{outline:3px solid var(--accent);outline-offset:-1px}
+.card.dim{filter:brightness(.45)}
+/* オールインのあとの勝率 */
+#equity{width:88%;display:flex;flex-direction:column;gap:4px}
+.eqrow{display:flex;align-items:center;gap:8px;font-size:13px}
+.eqrow span{width:48px}
+.eqrow b{width:40px;text-align:right}
+.eqbar{flex:1;height:10px;border-radius:5px;background:#2a3d32;overflow:hidden}
+.eqbar i{display:block;height:100%;background:var(--accent);transition:width .5s}
+/* 予約 */
+.reserve{display:block;width:100%;margin-bottom:8px;padding:10px}
+.reserve.on{background:#4a3c18;color:var(--accent);border-color:var(--accent)}
+#raiseChoices button small{display:block;font-size:11px;opacity:.85}

@@ -175,6 +175,18 @@ function eval7(cards) {
   return { v: score(0, singles.slice(0, 5)), cat: 0 };
 }
 
+// 7枚の中から、役に使う5枚を探す（勝ち役のカードを光らせるため）
+function bestFive(cards) {
+  let best = null, bestV = -1;
+  for (let a = 0; a < cards.length; a++) for (let b = a + 1; b < cards.length; b++) {
+    const five = cards.filter((_, i) => i !== a && i !== b);
+    const v = eval7(five).v;
+    if (v > bestV) { bestV = v; best = five; }
+  }
+  return best || cards;
+}
+const ck = (c) => c.r * 4 + c.s;
+
 // 勝率の見積もり（相手は手札不明としてランダムに配って試す）
 function equity(hole, board, nOpp, iters = 300) {
   const used = new Set([...hole, ...board].map(c => c.r * 4 + c.s));
@@ -247,6 +259,7 @@ function startHand(first) {
   }
   G.deck = newDeck(); G.board = []; G.street = 0; G.handOver = false;
   G.potOpened = false; G.humanActedPre = false; G.preActs = [];
+  G.winCards = null; G.equity = null; G.reserve = null; updateReserveBtn();
   for (const p of G.players) {
     Object.assign(p, { bet: 0, total: 0, folded: false, allIn: false, acted: false, cards: [], last: p.note || '', win: 0, showCards: false });
     p.note = '';
@@ -274,6 +287,7 @@ function startHand(first) {
     board: [], result: null, grade: null,
   };
   G.scoreMain = ''; setScore('', ''); $('msg').textContent = '';
+  hideControls();                                   // 自分の番が来るまでボタンは押せない
   render();
   later(loop, 300);
 }
@@ -301,7 +315,13 @@ function loop() {
   if (inHand().length === 1) return finishByFold();
   const actors = G.players.filter(canAct);
   // 動ける人が1人以下で、その人が額をそろえていれば、残りのカードを開くだけ
-  if (actors.length <= 1 && (actors.length === 0 || actors[0].bet >= G.currentBet)) return nextStreet();
+  if (actors.length <= 1 && (actors.length === 0 || actors[0].bet >= G.currentBet)) {
+    if (!G.equity && inHand().length >= 2 && G.street < 3) {
+      inHand().forEach(p => p.showCards = true); G.equity = exactEquity(inHand()); render();
+      return later(nextStreet, 1400);
+    }
+    return nextStreet();
+  }
   if (roundDone()) return nextStreet();
   let p = G.players[G.toAct], guard = 0;
   while (!canAct(p) && guard++ < NSEAT) { G.toAct = next(G.toAct); p = G.players[G.toAct]; }
@@ -349,6 +369,32 @@ function collectThen(fn) {
   later(fn, 420);
 }
 
+// 全員の手札が見えている状態で、残りのカードを全部試して勝率を出す（プリフロップは試す回数を絞る）
+function exactEquity(live) {
+  const used = new Set([...G.board, ...live.flatMap(p => p.cards)].map(ck));
+  const rest = []; for (let r = 2; r <= 14; r++) for (let s = 0; s < 4; s++) if (!used.has(r * 4 + s)) rest.push({ r, s });
+  const need = 5 - G.board.length, eq = live.map(() => 0);
+  let n = 0;
+  const score = (board) => {
+    const vs = live.map(p => eval7(p.cards.concat(board)).v), m = Math.max(...vs);
+    const ws = vs.filter(v => v === m).length;
+    vs.forEach((v, i) => { if (v === m) eq[i] += 1 / ws; }); n++;
+  };
+  if (need === 0) score(G.board);
+  else if (need <= 2) {
+    for (let i = 0; i < rest.length; i++) {
+      if (need === 1) { score(G.board.concat([rest[i]])); continue; }
+      for (let j = i + 1; j < rest.length; j++) score(G.board.concat([rest[i], rest[j]]));
+    }
+  } else {
+    for (let it = 0; it < 3000; it++) {
+      for (let k = 0; k < need; k++) { const j = k + Math.floor(Math.random() * (rest.length - k)); [rest[k], rest[j]] = [rest[j], rest[k]]; }
+      score(G.board.concat(rest.slice(0, need)));
+    }
+  }
+  return live.map((p, i) => ({ id: p.id, eq: eq[i] / n }));
+}
+
 function nextStreet() { collectThen(nextStreetNow); }
 function nextStreetNow() {
   for (const p of G.players) { p.bet = 0; p.acted = false; }
@@ -359,9 +405,11 @@ function nextStreetNow() {
   else return showdown();
   for (const p of G.players) if (!p.folded && !p.allIn) p.last = '';
   G.toAct = next(G.button);
-  render();
   const actors = G.players.filter(canAct);
-  later(loop, actors.length <= 1 ? 700 : 350);
+  const runout = actors.length <= 1 && inHand().length >= 2;
+  if (runout) { inHand().forEach(p => p.showCards = true); G.equity = exactEquity(inHand()); }
+  render();
+  later(loop, runout ? 1400 : 350);
 }
 
 // ---------- 決着 ----------
@@ -378,6 +426,7 @@ function showdown() {
   G.street = 4;
   const live = inHand();
   live.forEach(p => { p.showCards = true; p.res = eval7(p.cards.concat(G.board)); p.last = HAND_NAMES[p.res.cat]; });
+  G.equity = null;
   // サイドポットを含めて配る
   const levels = [...new Set(G.players.filter(p => p.total > 0).map(p => p.total))].sort((a, b) => a - b);
   let prev = 0; const lines = [];
@@ -397,6 +446,8 @@ function showdown() {
     for (const w of order) { const add = share + (rest > 0 ? rest : 0); rest = 0; w.stack += add; w.win += add; }
   }
   const ws = G.players.filter(p => p.win > 0);
+  G.winCards = new Set();
+  ws.forEach(w => bestFive(w.cards.concat(G.board)).forEach(c => G.winCards.add(ck(c))));
   const txt = ws.map(w => `${w.human ? 'あなた' : posOf(w.id)}（${HAND_NAMES[w.res.cat]}）+${fmtBB(w.win)}BB`).join('、');
   endHand('ショーダウン：' + txt);
 }
@@ -720,8 +771,24 @@ function gradePreflop(kind) {
 // =========================================================
 let raiseState = null;
 
+function updateReserveBtn() {
+  const b = document.getElementById('bReserve'); if (!b) return;
+  const me = G.players[ME];
+  const show = !G.handOver && me && !me.folded && !me.allIn && G.players[G.toAct] !== me;
+  b.classList.toggle('hidden', !show);
+  b.classList.toggle('on', !!G.reserve);
+  b.textContent = G.reserve ? '予約中：チェック／フォールド（押すと取り消し）' : '予約：チェック／フォールド';
+}
+
 function showControls() {
   const me = G.players[ME], toCall = G.currentBet - me.bet;
+  // 予約があれば、自分の番が来たらすぐ実行する（賭けがなければチェック、あればフォールド）
+  if (G.reserve) {
+    G.reserve = null; updateReserveBtn();
+    $('msg').textContent = '予約どおりに行動します';
+    return later(() => humanAct(toCall <= 0 ? 'call' : 'fold'), 350);
+  }
+  $('bReserve').classList.add('hidden');
   $('mainBtns').classList.remove('hidden'); $('afterBtns').classList.add('hidden');
   $('raisePanel').classList.add('hidden');
   $('bFold').disabled = toCall <= 0; $('bCall').disabled = false;
@@ -736,6 +803,7 @@ function showControls() {
 }
 function hideControls() {
   $('raisePanel').classList.add('hidden'); if (!G.handOver) $('mainBtns').classList.remove('hidden');
+  updateReserveBtn();
   ['bFold', 'bCall', 'bRaise'].forEach(id => $(id).disabled = true);
   if (!G.handOver) $('msg').textContent = '';
 }
@@ -766,7 +834,9 @@ function openRaise() {
   const box = $('raiseChoices'); box.innerHTML = '';
   out.forEach(o => {
     const b = document.createElement('button');
-    b.textContent = o.label; b.dataset.to = o.to;
+    b.innerHTML = o.label === 'オールイン' ? `オールイン<small>${fmtBB(o.to)}BB</small>` :
+      (/BB$/.test(o.label) ? `${o.label}<small>&nbsp;</small>` : `${o.label}<small>${fmtBB(o.to)}BB</small>`);
+    b.dataset.to = o.to;
     b.onclick = () => setRaise(o.to);
     box.appendChild(b);
   });
@@ -828,9 +898,17 @@ function collectedPot() { return G.players.reduce((s, p) => s + p.total - p.bet,
 
 function render() {
   $('handNo').textContent = `ハンド ${G.handNo}`;
-  $('board').innerHTML = [0, 1, 2, 3, 4].map(i => cardHTML(G.board[i])).join('');
+  const wc = G.winCards;
+  const hl = (c) => !wc || !c ? '' : (wc.has(ck(c)) ? 'win' : 'dim');
+  $('board').innerHTML = [0, 1, 2, 3, 4].map(i => cardHTML(G.board[i], hl(G.board[i]))).join('');
   const me = G.players[ME];
-  $('myHand').innerHTML = me.cards.length ? me.cards.map(c => cardHTML(c)).join('') : cardHTML(null) + cardHTML(null);
+  $('myHand').innerHTML = me.cards.length ? me.cards.map(c => cardHTML(c, me.folded ? 'dim' : (me.win > 0 ? hl(c) : (wc ? 'dim' : '')))).join('') : cardHTML(null) + cardHTML(null);
+  // オールインのあとの勝率バー
+  if (G.equity && !G.handOver) {
+    $('equity').innerHTML = G.equity.map(e => `<div class="eqrow"><span>${e.id === ME ? 'あなた' : posOf(e.id)}</span>` +
+      `<div class="eqbar"><i style="width:${Math.round(e.eq * 100)}%"></i></div><b>${Math.round(e.eq * 100)}%</b></div>`).join('');
+    $('equity').classList.remove('hidden');
+  } else $('equity').classList.add('hidden');
 
   const seats = $('seats'); let html = '';
   G.players.forEach((p, i) => {
@@ -838,7 +916,7 @@ function render() {
     const [x, y] = SEAT_XY[k];
     const cls = ['seat', p.human ? 'me' : '', p.folded ? 'folded' : '', (G.handOver && p.win > 0) ? 'winner' : '', (!G.handOver && G.toAct === i && canAct(p)) ? 'turn' : ''].join(' ');
     let mini = '';
-    if (!p.human && !p.folded && p.cards.length) mini = `<div class="mini">${p.showCards ? p.cards.map(c => cardHTML(c)).join('') : cardHTML(null, 'back') + cardHTML(null, 'back')}</div>`;
+    if (!p.human && !p.folded && p.cards.length) mini = `<div class="mini">${p.showCards ? p.cards.map(c => cardHTML(c, p.win > 0 ? hl(c) : (wc ? 'dim' : ''))).join('') : cardHTML(null, 'back') + cardHTML(null, 'back')}</div>`;
     html += `<div class="${cls}" style="left:${x}%;top:${y}%">
       ${(G.handOver && p.win > 0) ? `<div class="bubble win">勝ち ＋${fmtBB(p.win)}</div>` : (p.last ? `<div class="bubble">${p.last}</div>` : '')}
       <div class="pos">${posOf(i)}</div>
@@ -875,6 +953,7 @@ document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => startGam
 $('btnBack').onclick = () => { G.token++; G.handOver = true; $('game').classList.add('hidden'); $('start').classList.remove('hidden'); sendPending(); };
 function updateTypeBtn() { $('btnType').textContent = G.showType ? '型を隠す' : '型を見る'; $('btnType').classList.toggle('on', G.showType); }
 $('btnType').onclick = () => { G.showType = !G.showType; updateTypeBtn(); render(); };
+$('bReserve').onclick = () => { G.reserve = G.reserve ? null : 'checkfold'; updateReserveBtn(); };
 $('bFold').onclick = () => humanAct('fold');
 $('bCall').onclick = () => humanAct('call');
 $('bRaise').onclick = () => openRaise();

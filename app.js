@@ -259,10 +259,26 @@ function startHand(first) {
   postChips(G.players[bbI], BB);
   G.currentBet = BB; G.minRaise = BB;
   G.toAct = next(bbI);
+  // ハンド履歴（自分の分析用）
+  const me = G.players[ME];
+  G.hist = {
+    v: 1, id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), t: new Date().toISOString(),
+    mode: G.mode, handNo: G.handNo, blinds: [SB, BB],
+    seats: G.players.map(p => ({ seat: p.id, pos: posOf(p.id), me: p.human, type: p.human ? null : p.type,
+      start: p.stack + p.total, sitOut: p.folded && !p.cards.length })),
+    hero: { seat: ME, pos: posOf(ME), cards: me.cards.map(cardStr), start: me.stack + me.total },
+    actions: [
+      { st: 0, seat: sbI, pos: posOf(sbI), act: 'sb', amt: G.players[sbI].bet },
+      { st: 0, seat: bbI, pos: posOf(bbI), act: 'bb', amt: G.players[bbI].bet },
+    ],
+    board: [], result: null, grade: null,
+  };
   G.scoreMain = ''; setScore('', ''); $('msg').textContent = '';
   render();
   later(loop, 300);
 }
+
+function cardStr(c) { return RANKS[c.r - 2] + 'shdc'[c.s]; }
 
 function postChips(p, amt) {
   const a = Math.min(amt, p.stack);
@@ -295,7 +311,7 @@ function loop() {
 }
 
 function doAction(p, kind, raiseTo) {
-  const toCall = G.currentBet - p.bet;
+  const toCall = G.currentBet - p.bet, betBefore = G.currentBet;
   if (kind === 'fold') { p.folded = true; p.last = 'フォールド'; }
   else if (kind === 'call') {
     if (toCall <= 0) p.last = 'チェック';
@@ -315,6 +331,10 @@ function doAction(p, kind, raiseTo) {
     if (G.street === 0) G.potOpened = true;
   }
   if (G.street === 0 && kind !== 'fold' && !(kind === 'call' && toCall <= 0)) G.preActs.push({ id: p.id, kind });
+  if (G.hist) {
+    const act = kind === 'fold' ? 'fold' : kind === 'call' ? (toCall <= 0 ? 'check' : 'call') : (betBefore === 0 ? 'bet' : 'raise');
+    G.hist.actions.push({ st: G.street, seat: p.id, pos: posOf(p.id), act, to: p.bet, allIn: p.allIn || undefined });
+  }
   p.acted = true;
   G.toAct = next(G.players.indexOf(p));
   render();
@@ -383,6 +403,7 @@ function showdown() {
 
 function endHand(text) {
   G.handOver = true;
+  recordHand();
   render();
   hideControls();
   $('msg').textContent = text;
@@ -392,6 +413,167 @@ function endHand(text) {
   const broke = G.mode === 'real' && me.stack <= 0;
   $('bRebuy').classList.toggle('hidden', !broke);
   $('bNext').disabled = broke;
+}
+
+// =========================================================
+// ハンド履歴の保存（まず iPhone に未送信として置き、まとめて poker-data へ送る）
+// =========================================================
+const LS_PENDING = 'pokerPending', LS_HANDCACHE = 'pokerHandCache';
+const SEND_EVERY = 10;
+function getPending() { try { return JSON.parse(lsGet(LS_PENDING) || '[]'); } catch (e) { return []; } }
+function setPending(a) { lsSet(LS_PENDING, JSON.stringify(a)); updatePendingLabel(); }
+function recordHand() {
+  const h = G.hist; if (!h || h.result) return;
+  h.board = G.board.map(cardStr);
+  h.result = {
+    showdown: G.street === 4,
+    winners: G.players.filter(p => p.win > 0).map(p => ({ seat: p.id, pos: posOf(p.id), amt: p.win, hand: p.res && G.street === 4 ? HAND_NAMES[p.res.cat] : null })),
+    shown: G.street === 4 ? Object.fromEntries(G.players.filter(p => p.showCards && !p.human).map(p => [p.id, p.cards.map(cardStr)])) : {},
+    heroNet: G.players[ME].stack - h.hero.start,
+    heroWent: G.players[ME].folded ? 'fold' : (G.street === 4 ? 'showdown' : 'won'),
+  };
+  const a = getPending(); a.push(h); setPending(a);
+  if (a.length >= SEND_EVERY) sendPending();
+}
+let sending = false;
+async function sendPending() {
+  const a = getPending(); const token = lsGet(LS_TOKEN);
+  if (!a.length || !token || sending) return;
+  sending = true; updatePendingLabel('送信中…');
+  try {
+    const name = new Date().toISOString().replace(/[-:]/g, '').replace(/\..*/, '') + '_' + a[0].id + '.json';
+    const body = JSON.stringify(a);
+    let bin = ''; for (const b of new TextEncoder().encode(body)) bin += String.fromCharCode(b);
+    const b64 = btoa(bin);
+    const r = await fetch('https://api.github.com/repos/kodama708/poker-data/contents/hands/' + name, {
+      method: 'PUT',
+      headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json' },
+      body: JSON.stringify({ message: `ハンド履歴 ${a.length}ハンド`, content: b64 }),
+    });
+    if (!r.ok) throw new Error(r.status === 403 || r.status === 404 ? '鍵に書き込みの許可がありません' : 'HTTP ' + r.status);
+    // 送れた分だけ消す（送っている間に増えた分は残す）
+    const sentIds = new Set(a.map(h => h.id));
+    setPending(getPending().filter(h => !sentIds.has(h.id)));
+    const cache = getHandCache(); cache[name] = a; setHandCache(cache);
+    sending = false; updatePendingLabel();
+  } catch (e) { sending = false; updatePendingLabel('送信できず：' + e.message); }
+}
+function updatePendingLabel(extra) {
+  const n = getPending().length;
+  const txt = (n ? `未送信 ${n}ハンド` : '') + (extra ? (n ? '・' : '') + extra : '');
+  ['pendingTop', 'pendingStart'].forEach(id => { const el = document.getElementById(id); if (el) el.textContent = txt; });
+}
+function getHandCache() { try { return JSON.parse(lsGet(LS_HANDCACHE) || '{}'); } catch (e) { return {}; } }
+function setHandCache(c) { lsSet(LS_HANDCACHE, JSON.stringify(c)); }
+
+// =========================================================
+// 分析（自分がどういうプレイヤーか）
+// =========================================================
+async function loadAllHands() {
+  const token = lsGet(LS_TOKEN); const cache = getHandCache(); let note = '';
+  if (token) {
+    try {
+      const r = await fetch('https://api.github.com/repos/kodama708/poker-data/contents/hands', { headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json' }, cache: 'no-store' });
+      if (r.status === 404) { /* まだ1回も送っていない */ }
+      else if (!r.ok) throw new Error('HTTP ' + r.status);
+      else {
+        const list = await r.json();
+        for (const f of list) {
+          if (!f.name.endsWith('.json') || cache[f.name]) continue;
+          const g = await fetch(f.url, { headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github.raw+json' } });
+          if (g.ok) cache[f.name] = JSON.parse(await g.text());
+        }
+        setHandCache(cache);
+      }
+    } catch (e) { note = 'poker-data から読めなかったので、この iPhone にある分だけで計算しています（' + e.message + '）'; }
+  } else note = '鍵が未設定なので、この iPhone にある分だけで計算しています';
+  const all = [].concat(...Object.values(cache), getPending());
+  const seen = new Set(); const hands = all.filter(h => h && h.result && !seen.has(h.id) && seen.add(h.id));
+  return { hands, note };
+}
+
+function analyze(hands) {
+  const S = { n: hands.length, vpip: 0, pfr: 0, opp3: 0, did3: 0, sawFlop: 0, wtsd: 0, wsd: 0, aggr: 0, calls: 0, net: 0,
+    marks: { '◎': 0, '○': 0, '✕': 0 }, graded: 0, misses: {} };
+  for (const h of hands) {
+    const mine = h.actions.filter(a => a.seat === h.hero.seat && a.st === 0 && a.act !== 'sb' && a.act !== 'bb');
+    if (mine.some(a => a.act === 'call' || a.act === 'raise' || a.act === 'bet')) S.vpip++;
+    if (mine.some(a => a.act === 'raise')) S.pfr++;
+    // 3ベット：自分の最初の行動の前に、ちょうど1回レイズがあった
+    const pre = h.actions.filter(a => a.st === 0 && a.act !== 'sb' && a.act !== 'bb');
+    const firstIdx = pre.findIndex(a => a.seat === h.hero.seat);
+    if (firstIdx >= 0) {
+      const raisesBefore = pre.slice(0, firstIdx).filter(a => a.act === 'raise').length;
+      if (raisesBefore === 1) { S.opp3++; if (pre[firstIdx].act === 'raise') S.did3++; }
+    }
+    const foldedPre = mine.some(a => a.act === 'fold');
+    if (!foldedPre && h.board.length >= 3) {
+      S.sawFlop++;
+      if (h.result.heroWent === 'showdown') { S.wtsd++; if (h.result.winners.some(w => w.seat === h.hero.seat)) S.wsd++; }
+    }
+    for (const a of h.actions) if (a.seat === h.hero.seat && a.st >= 1) { if (a.act === 'bet' || a.act === 'raise') S.aggr++; else if (a.act === 'call') S.calls++; }
+    S.net += h.result.heroNet;
+    const g = h.grade;
+    if (g && g.mark) {
+      S.graded++; S.marks[g.mark]++;
+      if (g.mark === '✕') { const k = `${g.pos} の ${g.hand}`; S.misses[k] = (S.misses[k] || 0) + 1; }
+    }
+  }
+  return S;
+}
+
+const pc = (a, b) => b ? Math.round(a / b * 100) : null;
+const pcTxt = (a, b) => b ? pc(a, b) + '%' : '—';
+
+async function showStats() {
+  $('start').classList.add('hidden'); $('stats').classList.remove('hidden');
+  $('statsBody').innerHTML = '<p class="status">読み込み中…</p>';
+  await sendPending();
+  const { hands, note } = await loadAllHands();
+  G.statsHands = hands;
+  renderStats();
+  $('statsNote').textContent = note;
+}
+
+function renderStats() {
+  const f = G.statsFilter || 'all';
+  document.querySelectorAll('[data-sf]').forEach(b => b.classList.toggle('on', b.dataset.sf === f));
+  const hands = (G.statsHands || []).filter(h => f === 'all' || h.mode === f);
+  const S = analyze(hands);
+  if (!S.n) { $('statsBody').innerHTML = '<p class="status">まだ記録がありません。遊ぶと、1ハンドごとに記録されます。</p>'; return; }
+  const vp = pc(S.vpip, S.n), ratio = S.vpip ? S.pfr / S.vpip : 0;
+  // 自分の型（相手の型と同じ2つの軸。境目は仮：参加率25%、参加したときのレイズの割合60%）
+  const loose = vp >= 25, aggr = ratio >= 0.6;
+  const type = loose ? (aggr ? '荒らす' : 'ついてくる') : (aggr ? '堅実' : '慎重');
+  const af = S.calls ? (S.aggr / S.calls).toFixed(1) : (S.aggr ? '∞' : '—');
+  const bb100 = (S.net / BB / S.n * 100).toFixed(1);
+  const x = clamp(clamp(vp, 0, 60) / 60 * 100, 5, 95), y = clamp((1 - clamp(ratio, 0, 1)) * 100, 8, 88);
+  const misses = Object.entries(S.misses).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  $('statsBody').innerHTML = `
+    <div class="sgrid">
+      <div class="scard"><small>ハンド数</small><b>${S.n}</b></div>
+      <div class="scard"><small>収支</small><b class="${S.net >= 0 ? 'plus' : 'minus'}">${S.net >= 0 ? '+' : ''}${fmtBB(S.net)}BB</b><small>100ハンドあたり ${bb100}BB</small></div>
+      <div class="scard"><small>参加率（VPIP）</small><b>${pcTxt(S.vpip, S.n)}</b></div>
+      <div class="scard"><small>レイズ率（PFR）</small><b>${pcTxt(S.pfr, S.n)}</b></div>
+      <div class="scard"><small>3ベット率</small><b>${pcTxt(S.did3, S.opp3)}</b><small>機会 ${S.opp3}回</small></div>
+      <div class="scard"><small>強気さ（フロップ以降）</small><b>${af}</b><small>ベット・レイズ ÷ コール</small></div>
+      <div class="scard"><small>ショーダウンまで行く率</small><b>${pcTxt(S.wtsd, S.sawFlop)}</b><small>フロップを見た ${S.sawFlop}回のうち</small></div>
+      <div class="scard"><small>ショーダウンでの勝率</small><b>${pcTxt(S.wsd, S.wtsd)}</b></div>
+    </div>
+    <h3>あなたの型：${type}${S.n < 50 ? '<small>（まだ ' + S.n + 'ハンドなので目安）</small>' : ''}</h3>
+    <div class="tmap">
+      <div class="q tl">堅実</div><div class="q tr">荒らす</div><div class="q bl">慎重</div><div class="q br">ついてくる</div>
+      <div class="dot" style="left:${x}%;top:${y}%"></div>
+      <span class="ax axx">← タイト　参加率　ルース →</span><span class="ax axy">↑ 強気</span>
+    </div>
+    <p class="status">横は参加率（0〜60%）、縦は「参加したときにレイズで入った割合」。境目（参加率25%・レイズの割合60%）は仮の数字です。</p>
+    <h3>採点（練習モード）</h3>
+    ${S.graded ? `<div class="sgrid three">
+      <div class="scard"><small>◎</small><b class="plus">${S.marks['◎']}</b><small>${pcTxt(S.marks['◎'], S.graded)}</small></div>
+      <div class="scard"><small>○</small><b>${S.marks['○']}</b><small>${pcTxt(S.marks['○'], S.graded)}</small></div>
+      <div class="scard"><small>✕</small><b class="minus">${S.marks['✕']}</b><small>${pcTxt(S.marks['✕'], S.graded)}</small></div>
+    </div>
+    <p class="status">間違えやすい手：${misses.length ? misses.map(([k, n]) => `${k}（${n}回）`).join('、') : 'まだありません'}</p>` : '<p class="status">まだ採点された行動がありません</p>'}`;
 }
 
 // =========================================================
@@ -495,7 +677,8 @@ function gradePreflop(kind) {
   if (G.humanActedPre) return;
   G.humanActedPre = true;
   const tag = '<span class="tag">プリフロップ</span>';
-  const none = (why) => setScore(`${tag}<span class="none">採点なし（${why}）</span>`);
+  const rec = (spot, mark, fr) => { if (G.hist) G.hist.grade = { spot, mark, kind, hand: h, pos, fr }; };
+  const none = (why) => { rec('none', null); return setScore(`${tag}<span class="none">採点なし（${why}）</span>`); };
   const acts = G.preActs;                                   // 自分より前の、自分から参加した行動
   const raises = acts.filter(a => a.kind === 'raise'), calls = acts.filter(a => a.kind === 'call');
 
@@ -505,7 +688,7 @@ function gradePreflop(kind) {
     if (PREFLOP && PREFLOP.rfi[pos]) {
       const fR = PREFLOP.rfi[pos].raise[h] || 0;
       const f = { raise: fR, call: 0, fold: 1 - fR }[kind];
-      const [m, c] = markOf(f);
+      const [m, c] = markOf(f); rec('rfi', m, { raise: fR });
       return setScore(`${tag}<span class="mark ${c}">${m}</span><span>${pos} の ${h}：表ではレイズ ${pctTxt(fR)}・フォールド ${pctTxt(1 - fR)}` +
         (kind === 'call' ? '（表ではコールで入らない）' : '') + `</span>`);
     }
@@ -513,6 +696,7 @@ function gradePreflop(kind) {
     const inR = CHART_SETS[pos].has(h);
     const good = pos === 'SB' ? (inR ? kind !== 'fold' : kind === 'fold') : (inR ? kind === 'raise' : kind === 'fold');
     const why = inR ? (pos === 'SB' ? 'レイズかコールで参加する手' : 'レイズで参加する手') : 'フォールドする手';
+    rec('rfi-pokertube', good ? '◎' : '✕');
     return setScore(`${tag}<span class="mark ${good ? 'good' : 'bad'}">${good ? '◎' : '✕'}</span><span>${pos} の ${h} は、表では${why}（PokerTube）</span>`);
   }
 
@@ -524,7 +708,7 @@ function gradePreflop(kind) {
     if (!spot) return none(`${pos} が ${op} のレイズを受ける表がないため`);
     const fR = spot.raise[h] || 0, fC = spot.call[h] || 0, fF = Math.max(0, 1 - fR - fC);
     const f = { raise: fR, call: fC, fold: fF }[kind];
-    const [m, c] = markOf(f);
+    const [m, c] = markOf(f); rec('vsOpen-' + op, m, { raise: fR, call: fC });
     return setScore(`${tag}<span class="mark ${c}">${m}</span><span>${pos} の ${h}（${op} のレイズに対して）：` +
       `表ではレイズ ${pctTxt(fR)}・コール ${pctTxt(fC)}・フォールド ${pctTxt(fF)}</span>`);
   }
@@ -683,8 +867,12 @@ $('btnKey').onclick = () => $('keyBox').classList.toggle('hidden');
 $('btnKeySave').onclick = () => { const v = $('keyInput').value.trim(); if (!v) return; lsSet(LS_TOKEN, v); $('keyInput').value = ''; $('keyBox').classList.add('hidden'); loadTable(true); };
 $('btnKeyDel').onclick = () => { lsDel(LS_TOKEN); lsDel(LS_TABLE); PREFLOP = null; $('keyBox').classList.add('hidden'); updateTableStatus(); };
 loadTable(false);
+updatePendingLabel(); sendPending();
+$('btnStats').onclick = showStats;
+$('btnStatsBack').onclick = () => { $('stats').classList.add('hidden'); $('start').classList.remove('hidden'); };
+document.querySelectorAll('[data-sf]').forEach(b => b.onclick = () => { G.statsFilter = b.dataset.sf; renderStats(); });
 document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => startGame(b.dataset.mode));
-$('btnBack').onclick = () => { G.token++; G.handOver = true; $('game').classList.add('hidden'); $('start').classList.remove('hidden'); };
+$('btnBack').onclick = () => { G.token++; G.handOver = true; $('game').classList.add('hidden'); $('start').classList.remove('hidden'); sendPending(); };
 function updateTypeBtn() { $('btnType').textContent = G.showType ? '型を隠す' : '型を見る'; $('btnType').classList.toggle('on', G.showType); }
 $('btnType').onclick = () => { G.showType = !G.showType; updateTypeBtn(); render(); };
 $('bFold').onclick = () => humanAct('fold');

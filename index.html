@@ -20,6 +20,8 @@
   <p class="sub">6人卓・キャッシュゲーム・SB 50 ／ BB 100</p>
   <button class="big" data-mode="practice">練習モード<small>毎ハンド100BBに自動補充・採点あり</small></button>
   <button class="big" data-mode="real">実戦モード<small>自動補充なし・持ち点が尽きたら自分で補充</small></button>
+  <button id="btnStats" class="big">分析を見る<small>自分がどういうプレイヤーか</small></button>
+  <p id="pendingStart" class="status"></p>
   <p id="tableStatus" class="status"></p>
   <button id="btnKey" class="ghost pill keybtn">表の鍵を設定する</button>
   <div id="keyBox" class="hidden keybox">
@@ -28,13 +30,25 @@
   </div>
 </section>
 
+<!-- 分析 -->
+<section id="stats" class="screen hidden">
+  <header><button id="btnStatsBack" class="ghost">‹ 戻る</button><span>分析</span><span></span></header>
+  <div class="sfilter">
+    <button class="ghost pill" data-sf="all">全部</button>
+    <button class="ghost pill" data-sf="practice">練習</button>
+    <button class="ghost pill" data-sf="real">実戦</button>
+  </div>
+  <div id="statsBody"></div>
+  <p id="statsNote" class="status"></p>
+</section>
+
 <!-- ゲーム画面 -->
 <section id="game" class="screen hidden">
   <header>
     <button id="btnBack" class="ghost">‹ モード</button>
     <span id="modeLabel"></span>
     <button id="btnType" class="ghost pill">型を見る</button>
-    <span id="handNo"></span>
+    <span><span id="pendingTop" class="pend"></span> <span id="handNo"></span></span>
   </header>
 
   <div id="top">

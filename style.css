@@ -116,3 +116,24 @@ header{display:flex;align-items:center;justify-content:space-between;padding:8px
 .keybox input{width:100%;padding:10px;border-radius:8px;border:1px solid #3c5446;background:#0c1410;color:var(--text);font-size:16px}
 .keyrow{display:flex;gap:8px;justify-content:flex-end}
 .keyrow .act{flex:0 0 120px;padding:10px}
+
+/* 分析 */
+#stats{padding:0 14px 30px}
+#stats h3{font-size:16px;margin:18px 0 8px}
+#stats h3 small{font-size:12px;color:var(--muted);font-weight:400;margin-left:6px}
+.sfilter{display:flex;gap:8px;margin:4px 0 10px}
+.sgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.scard{background:var(--panel);border-radius:10px;padding:10px}
+.scard small{display:block;font-size:11px;color:var(--muted)}
+.scard b{font-size:22px}
+.plus{color:#7fd18b} .minus{color:#ef6b5b}
+.tmap{position:relative;height:200px;background:var(--panel);border-radius:10px;overflow:hidden;
+  background-image:linear-gradient(#2c4436,#2c4436),linear-gradient(#2c4436,#2c4436);
+  background-size:1px 100%,100% 1px;background-position:41.7% 0,0 40%;background-repeat:no-repeat}
+.tmap .q{position:absolute;font-size:13px;color:var(--muted)}
+.tmap .tl{left:10px;top:8px} .tmap .tr{right:10px;top:8px} .tmap .bl{left:10px;bottom:24px} .tmap .br{right:10px;bottom:24px}
+.tmap .dot{position:absolute;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--accent)}
+.tmap .ax{position:absolute;font-size:10px;color:var(--muted)}
+.tmap .axx{left:0;right:0;bottom:4px;text-align:center} .tmap .axy{left:50%;top:4px;transform:translateX(-50%)}
+.pend{font-size:11px;color:var(--accent)}
+.sgrid.three{grid-template-columns:1fr 1fr 1fr}

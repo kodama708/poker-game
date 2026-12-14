@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261214233752';
+const APP_VERSION = '20261214234231';
 // iPhone のホーム画面アプリは古い版を覚えていることがあるので、開いたときに新しい版があれば読み直す
 (async () => {
   try {
@@ -665,12 +665,14 @@ function cpuPreflop(p) {
     const range = personalRange(pos, P.part);
     const inRange = range && range.has(h);
     const openTo = BB * (1.5 + sizeMul);             // 2.5〜3.5BB
+    // リンプ（最低額だけで参加）は、実戦モードの「ついてくる人」だけ（練習モードは採点のため全員しない）
+    const canLimp = G.mode === 'real' && p.type === 'ついてくる';
     if (inRange) {
-      if (Math.random() < 0.5 + P.agg / 200) return { kind: 'raise', to: legalRaiseTo(p, openTo) };
+      if (!canLimp || Math.random() < 0.5 + P.agg / 200) return { kind: 'raise', to: legalRaiseTo(p, openTo) };
       return { kind: 'call' };
     }
     if (Math.random() < P.bluff / 400 && pct < 0.6) return { kind: 'raise', to: legalRaiseTo(p, openTo) };
-    if (pos === 'SB' && pct < 0.45 * Math.pow(2, (P.part - 50) / 50) && Math.random() < 0.5) return { kind: 'call' };
+    if (canLimp && pos === 'SB' && pct < 0.45 * Math.pow(2, (P.part - 50) / 50) && Math.random() < 0.5) return { kind: 'call' };
     return { kind: 'fold' };
   }
   // レイズされている

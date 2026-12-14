@@ -1,4 +1,13 @@
 'use strict';
+const APP_VERSION = '20261214232349';
+// iPhone のホーム画面アプリは古い版を覚えていることがあるので、開いたときに新しい版があれば読み直す
+(async () => {
+  try {
+    const r = await fetch('version.txt?t=' + Date.now(), { cache: 'no-store' });
+    const v = (await r.text()).trim();
+    if (r.ok && v && v !== APP_VERSION && !location.search.includes('v=' + v)) location.replace(location.pathname + '?v=' + v);
+  } catch (e) { }
+})();
 /* =========================================================
    自分専用ポーカー（テキサスホールデム・6人卓・キャッシュゲーム）
    設計メモ：Notion「日常 / 自作アプリ / ポーカー（仮）」

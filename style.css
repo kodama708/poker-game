@@ -109,3 +109,10 @@ header{display:flex;align-items:center;justify-content:space-between;padding:8px
 .potBox.result{background:rgba(0,0,0,.6);border:1px solid var(--accent)}
 .potBox .wrow b{display:block;font-size:16px;color:var(--accent)}
 .potBox .wrow span{font-size:13px;color:var(--text)}
+
+.status{color:var(--muted);font-size:13px;margin:8px 0 0}
+.keybtn{align-self:flex-start}
+.keybox{background:var(--panel);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.keybox input{width:100%;padding:10px;border-radius:8px;border:1px solid #3c5446;background:#0c1410;color:var(--text);font-size:16px}
+.keyrow{display:flex;gap:8px;justify-content:flex-end}
+.keyrow .act{flex:0 0 120px;padding:10px}

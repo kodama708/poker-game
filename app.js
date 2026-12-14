@@ -23,6 +23,35 @@ const RFI_CHART = {
   SB:  '22+ A2s+ K2s+ Q2s+ J2s+ T3s+ 94s+ 84s+ 74s+ 63s+ 53s+ 43s A2o+ K4o+ Q5o+ J7o+ T7o+ 96o+ 86o+ 76o',
 };
 
+// ---------- 採点用の表（ART/GTO）は非公開リポジトリ poker-data から読む ----------
+// 規約が「自分の勉強と遊びのため」なので、公開の poker-game には置かない
+const DATA_URL = 'https://api.github.com/repos/kodama708/poker-data/contents/preflop.json';
+const LS_TOKEN = 'pokerDataToken', LS_TABLE = 'pokerPreflop';
+let PREFLOP = null;                     // { rfi: {UTG:{raise:{AKs:1,...}}}, vsOpen: {'BB_vs_BTN':{raise:{},call:{}}} }
+function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { } }
+function lsDel(k) { try { localStorage.removeItem(k); } catch (e) { } }
+async function loadTable(force) {
+  const cached = lsGet(LS_TABLE);
+  if (cached && !PREFLOP) { try { PREFLOP = JSON.parse(cached); } catch (e) { } }
+  const token = lsGet(LS_TOKEN);
+  if (!token) { updateTableStatus(); return; }
+  if (PREFLOP && !force) { updateTableStatus(); }
+  try {
+    const r = await fetch(DATA_URL, { headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github.raw+json' }, cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const txt = await r.text();
+    PREFLOP = JSON.parse(txt); lsSet(LS_TABLE, txt);
+    updateTableStatus();
+  } catch (e) { updateTableStatus('読み込みに失敗（' + e.message + '）'); }
+}
+function updateTableStatus(err) {
+  const el = document.getElementById('tableStatus'); if (!el) return;
+  if (err && !PREFLOP) el.textContent = '表：' + err + '。いまは PokerTube の表で、最初に参加する場面だけ採点します';
+  else if (PREFLOP) el.textContent = '表：ART/GTO を読み込み済み（最初に参加する場面と、1人のレイズを受けた場面を採点）' + (err ? '。最新への更新は失敗' : '');
+  else el.textContent = '表：鍵が未設定。いまは PokerTube の表で、最初に参加する場面だけ採点します';
+}
+
 // ---------- 相手の型（パラメーターの範囲。数字は遊びながら調整する） ----------
 // 参加の広さ / 強気さ / ブラフの多さ / 粘り強さ / 賭ける額の大きさ（各 1〜100）
 const TYPES = [
@@ -217,7 +246,7 @@ function startHand(first) {
     else if (!p.human && p.stack <= 0) { p.stack = START_STACK; assignType(p); p.note = '補充して戻ってきた'; }
   }
   G.deck = newDeck(); G.board = []; G.street = 0; G.handOver = false;
-  G.potOpened = false; G.humanActedPre = false;
+  G.potOpened = false; G.humanActedPre = false; G.preActs = [];
   for (const p of G.players) {
     Object.assign(p, { bet: 0, total: 0, folded: false, allIn: false, acted: false, cards: [], last: p.note || '', win: 0, showCards: false });
     p.note = '';
@@ -285,6 +314,7 @@ function doAction(p, kind, raiseTo) {
     p.last = p.allIn ? 'オールイン' : (wasBet ? 'ベット' : 'レイズ') + ' ' + fmtBB(raiseTo);
     if (G.street === 0) G.potOpened = true;
   }
+  if (G.street === 0 && kind !== 'fold' && !(kind === 'call' && toCall <= 0)) G.preActs.push({ id: p.id, kind });
   p.acted = true;
   G.toAct = next(G.players.indexOf(p));
   render();
@@ -455,29 +485,50 @@ function setScore(main, sub) {
   $('score').innerHTML = G.scoreMain ? `<div class="srow">${G.scoreMain}</div>` + (G.scoreSub ? `<div class="ssub">${G.scoreSub}</div>` : '') : '';
 }
 
+const ACT_JA = { raise: 'レイズ', call: 'コール', fold: 'フォールド' };
+const markOf = (f) => f >= 0.9 ? ['◎', 'good'] : f >= 0.1 ? ['○', 'ok'] : ['✕', 'bad'];
+const pctTxt = (f) => Math.round(f * 100) + '%';
+
 function gradePreflop(kind) {
   if (G.mode !== 'practice') return;
   const me = G.players[ME], pos = posOf(ME), h = handClass(me.cards[0], me.cards[1]);
   if (G.humanActedPre) return;
   G.humanActedPre = true;
-  if (G.potOpened || !CHART_SETS[pos]) {
-    const why = G.potOpened ? '前の人が先に参加しているため' : 'BB は表の対象外のため';
-    setScore(`<span class="tag">プリフロップ</span><span class="none">採点なし（${why}）</span>`);
-    return;
+  const tag = '<span class="tag">プリフロップ</span>';
+  const none = (why) => setScore(`${tag}<span class="none">採点なし（${why}）</span>`);
+  const acts = G.preActs;                                   // 自分より前の、自分から参加した行動
+  const raises = acts.filter(a => a.kind === 'raise'), calls = acts.filter(a => a.kind === 'call');
+
+  // 1) 前の全員が降りて、自分が最初に参加する場面
+  if (!acts.length) {
+    if (pos === 'BB') return none('BB は表の対象外のため');
+    if (PREFLOP && PREFLOP.rfi[pos]) {
+      const fR = PREFLOP.rfi[pos].raise[h] || 0;
+      const f = { raise: fR, call: 0, fold: 1 - fR }[kind];
+      const [m, c] = markOf(f);
+      return setScore(`${tag}<span class="mark ${c}">${m}</span><span>${pos} の ${h}：表ではレイズ ${pctTxt(fR)}・フォールド ${pctTxt(1 - fR)}` +
+        (kind === 'call' ? '（表ではコールで入らない）' : '') + `</span>`);
+    }
+    // 表が読めていないときは、前の PokerTube の表で採点
+    const inR = CHART_SETS[pos].has(h);
+    const good = pos === 'SB' ? (inR ? kind !== 'fold' : kind === 'fold') : (inR ? kind === 'raise' : kind === 'fold');
+    const why = inR ? (pos === 'SB' ? 'レイズかコールで参加する手' : 'レイズで参加する手') : 'フォールドする手';
+    return setScore(`${tag}<span class="mark ${good ? 'good' : 'bad'}">${good ? '◎' : '✕'}</span><span>${pos} の ${h} は、表では${why}（PokerTube）</span>`);
   }
-  const inR = CHART_SETS[pos].has(h);
-  let good, why;
-  if (pos === 'SB') {                                  // 表は「レイズかコール」
-    good = inR ? (kind !== 'fold') : (kind === 'fold');
-    why = inR ? 'レイズかコールで参加する手' : 'フォールドする手';
-  } else {
-    good = inR ? kind === 'raise' : kind === 'fold';
-    why = inR ? 'レイズで参加する手' : 'フォールドする手';
-    if (kind === 'call' && inR) why += '（表ではコールで入らない）';
+
+  // 2) 1人だけがレイズして、ほかは全員降りている場面
+  if (raises.length === 1 && !calls.length) {
+    const op = posOf(raises[0].id);
+    const spot = PREFLOP && PREFLOP.vsOpen[`${pos}_vs_${op}`];
+    if (!PREFLOP) return none('この場面の表は、鍵を設定すると使えます');
+    if (!spot) return none(`${pos} が ${op} のレイズを受ける表がないため`);
+    const fR = spot.raise[h] || 0, fC = spot.call[h] || 0, fF = Math.max(0, 1 - fR - fC);
+    const f = { raise: fR, call: fC, fold: fF }[kind];
+    const [m, c] = markOf(f);
+    return setScore(`${tag}<span class="mark ${c}">${m}</span><span>${pos} の ${h}（${op} のレイズに対して）：` +
+      `表ではレイズ ${pctTxt(fR)}・コール ${pctTxt(fC)}・フォールド ${pctTxt(fF)}</span>`);
   }
-  // 混ぜる手（○）は、割合つきの表に差し替えたら出す
-  setScore(`<span class="tag">プリフロップ</span><span class="mark ${good ? 'good' : 'bad'}">${good ? '◎' : '✕'}</span>` +
-    `<span>${pos} の ${h} は、表では${why}</span>`);
+  return none(calls.length ? '前に参加した人がいるため' : '2回以上レイズされているため');
 }
 
 // =========================================================
@@ -509,7 +560,7 @@ function raiseOptions() {
   const me = G.players[ME], pot = potTotal(), toCall = G.currentBet - me.bet;
   const opts = [];
   if (G.street === 0) {
-    if (G.currentBet <= BB) [2.5, 3, 4].forEach(x => opts.push({ label: x + 'BB', to: BB * x }));
+    if (G.currentBet <= BB) [2, 2.5, 3, 4].forEach(x => opts.push({ label: x + 'BB', to: BB * x }));
     else [3, 4].forEach(x => opts.push({ label: '×' + x, to: G.currentBet * x }));
   } else {
     [[1 / 3, '1/3'], [1 / 2, '1/2'], [2 / 3, '2/3'], [1, 'ポット']].forEach(([f, l]) =>
@@ -561,7 +612,7 @@ function humanAct(kind, to) {
   if (G.mode === 'practice') {
     if (G.street === 0 && !G.humanActedPre) gradePreflop(kind);
     else if (G.scoreMain) setScore(undefined, `この行動（${kindName(kind)}）は採点なし：` +
-      (G.street === 0 ? '相手のレイズを受けた場面は対象外' : 'フロップ以降は対象外'));
+      (G.street === 0 ? 'レイズし返された後の場面は対象外' : 'フロップ以降は対象外'));
   }
   hideControls();
   doAction(me, kind, to);
@@ -628,6 +679,10 @@ function render() {
 // =========================================================
 // ボタンの割り当て
 // =========================================================
+$('btnKey').onclick = () => $('keyBox').classList.toggle('hidden');
+$('btnKeySave').onclick = () => { const v = $('keyInput').value.trim(); if (!v) return; lsSet(LS_TOKEN, v); $('keyInput').value = ''; $('keyBox').classList.add('hidden'); loadTable(true); };
+$('btnKeyDel').onclick = () => { lsDel(LS_TOKEN); lsDel(LS_TABLE); PREFLOP = null; $('keyBox').classList.add('hidden'); updateTableStatus(); };
+loadTable(false);
 document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => startGame(b.dataset.mode));
 $('btnBack').onclick = () => { G.token++; G.handOver = true; $('game').classList.add('hidden'); $('start').classList.remove('hidden'); };
 function updateTypeBtn() { $('btnType').textContent = G.showType ? '型を隠す' : '型を見る'; $('btnType').classList.toggle('on', G.showType); }

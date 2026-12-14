@@ -20,6 +20,12 @@
   <p class="sub">6人卓・キャッシュゲーム・SB 50 ／ BB 100</p>
   <button class="big" data-mode="practice">練習モード<small>毎ハンド100BBに自動補充・採点あり</small></button>
   <button class="big" data-mode="real">実戦モード<small>自動補充なし・持ち点が尽きたら自分で補充</small></button>
+  <p id="tableStatus" class="status"></p>
+  <button id="btnKey" class="ghost pill keybtn">表の鍵を設定する</button>
+  <div id="keyBox" class="hidden keybox">
+    <input id="keyInput" type="password" placeholder="poker-data を読む鍵（github_pat_…）" autocomplete="off">
+    <div class="keyrow"><button id="btnKeyDel" class="ghost">鍵を消す</button><button id="btnKeySave" class="act call">保存</button></div>
+  </div>
 </section>
 
 <!-- ゲーム画面 -->

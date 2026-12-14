@@ -237,11 +237,13 @@ function assignType(p) {
   p.type = t.name;
   p.prm = { part: rnd(...t.part), agg: rnd(...t.agg), bluff: rnd(...t.bluff), stick: rnd(...t.stick), size: rnd(...t.size) };
 }
-function posOf(i) { return POS_NAMES[(i - G.button + NSEAT) % NSEAT]; }
+// T：コンピューターの判断が読む卓。ふだんは G、シミュレーション（採点の目安）の間だけ仮の卓に差し替える
+let T = G;
+function posOf(i) { return POS_NAMES[(i - T.button + NSEAT) % NSEAT]; }
 function next(i) { return (i + 1) % NSEAT; }
-function inHand() { return G.players.filter(p => !p.folded); }
+function inHand() { return T.players.filter(p => !p.folded); }
 function canAct(p) { return !p.folded && !p.allIn; }
-function potTotal() { return G.players.reduce((s, p) => s + p.total, 0); }
+function potTotal() { return T.players.reduce((s, p) => s + p.total, 0); }
 
 function newDeck() {
   const d = []; for (let r = 2; r <= 14; r++) for (let s = 0; s < 4; s++) d.push({ r, s });
@@ -647,15 +649,15 @@ function cpuAct(p) {
 }
 
 function legalRaiseTo(p, to) {
-  const minTo = G.currentBet + G.minRaise, maxTo = p.bet + p.stack;
-  if (maxTo <= G.currentBet) return null;           // レイズできない（コールでオールイン）
+  const minTo = T.currentBet + T.minRaise, maxTo = p.bet + p.stack;
+  if (maxTo <= T.currentBet) return null;           // レイズできない（コールでオールイン）
   return clamp(round50(to), Math.min(minTo, maxTo), maxTo);
 }
 
 function cpuPreflop(p) {
   const P = p.prm, h = handClass(p.cards[0], p.cards[1]), pos = posOf(p.id);
-  const toCall = G.currentBet - p.bet, pct = CLASS_PCT[h];
-  const raised = G.currentBet > BB;
+  const toCall = T.currentBet - p.bet, pct = CLASS_PCT[h];
+  const raised = T.currentBet > BB;
   const sizeMul = 1 + P.size / 100;                  // 1.0〜2.0
   if (!raised) {
     if (pos === 'BB') {                              // 誰もレイズしていない BB
@@ -666,7 +668,7 @@ function cpuPreflop(p) {
     const inRange = range && range.has(h);
     const openTo = BB * (1.5 + sizeMul);             // 2.5〜3.5BB
     // リンプ（最低額だけで参加）は、実戦モードの「ついてくる人」だけ（練習モードは採点のため全員しない）
-    const canLimp = G.mode === 'real' && p.type === 'ついてくる';
+    const canLimp = T.mode === 'real' && p.type === 'ついてくる';
     if (inRange) {
       if (!canLimp || Math.random() < 0.5 + P.agg / 200) return { kind: 'raise', to: legalRaiseTo(p, openTo) };
       return { kind: 'call' };
@@ -680,14 +682,14 @@ function cpuPreflop(p) {
   const r = toCall / BB;
   const sizeF = clamp(Math.sqrt(3 / Math.max(r, 1)), 0.3, 1.3);
   let cont = 0.16 * loose * (0.6 + P.stick / 125) * sizeF;
-  const reraises = G.currentBet / BB;
+  const reraises = T.currentBet / BB;
   if (reraises > 12) cont = Math.min(cont, 0.05);    // 何度もレイズし合っている
   if (pct < cont) {
-    const legal = legalRaiseTo(p, G.currentBet * (2.5 + P.size / 100));
+    const legal = legalRaiseTo(p, T.currentBet * (2.5 + P.size / 100));
     if (legal && pct < cont * (0.12 + P.agg / 300)) return { kind: 'raise', to: legal };
     return { kind: 'call' };
   }
-  const legal = legalRaiseTo(p, G.currentBet * 3);
+  const legal = legalRaiseTo(p, T.currentBet * 3);
   if (legal && Math.random() < P.bluff / 700 && pct < 0.5 && reraises < 8) return { kind: 'raise', to: legal };
   return { kind: 'fold' };
 }
@@ -699,9 +701,9 @@ function betFraction(P) {
 }
 
 function cpuPostflop(p) {
-  const P = p.prm, toCall = G.currentBet - p.bet;
+  const P = p.prm, toCall = T.currentBet - p.bet;
   const nOpp = inHand().length - 1;
-  const eq = equity(p.cards, G.board, nOpp, 250);
+  const eq = equity(p.cards, T.board, nOpp, T.eqIters || 250);
   const pot = potTotal();
   if (toCall <= 0) {
     const valueTh = 0.75 - P.agg / 400;              // 0.5〜0.75
@@ -713,11 +715,232 @@ function cpuPostflop(p) {
   const odds = toCall / (pot + toCall);
   const need = odds * (1.2 - P.stick / 125);         // 粘り強いほど低い勝率でもついていく
   const frac = betFraction(P);
-  const raiseTo = legalRaiseTo(p, G.currentBet + (pot + toCall) * frac);
+  const raiseTo = legalRaiseTo(p, T.currentBet + (pot + toCall) * frac);
   if (raiseTo && eq > 0.8 - P.agg / 500 && Math.random() < P.agg / 120) return { kind: 'raise', to: raiseTo };
   if (eq >= need) return { kind: 'call' };
   if (raiseTo && Math.random() < P.bluff / 900) return { kind: 'raise', to: raiseTo };
   return { kind: 'fold' };
+}
+
+// =========================================================
+// シミュレーションによる採点の目安（ロールアウト）
+// 自分の番で「フォールド／コール／レイズ」をそれぞれ選んだことにして、相手の手札は範囲から配り直し、
+// そのあとをコンピューターの打ち方で最後まで進める。これを何百回もやって、平均の損得を比べる
+// =========================================================
+const HERO_PRM = { part: 50, agg: 72, bluff: 37, stick: 47, size: 55 };   // シミュレーションの中の「自分のその後の打ち方」（堅実の真ん中）
+const SIM_EQ_ITERS = 30;                                                     // シミュレーションの中のコンピューターの勝率見積もりの回数（軽くするため）
+
+function simPost(p, a) { a = Math.min(a, p.stack); p.stack -= a; p.bet += a; p.total += a; if (p.stack === 0) p.allIn = true; }
+function simApply(st, p, kind, raiseTo) {
+  const toCall = st.currentBet - p.bet;
+  if (kind === 'fold') p.folded = true;
+  else if (kind === 'call') { if (toCall > 0) simPost(p, toCall); }
+  else {
+    raiseTo = Math.min(raiseTo, p.bet + p.stack);
+    const inc = raiseTo - st.currentBet;
+    simPost(p, raiseTo - p.bet);
+    if (inc >= st.minRaise) st.minRaise = inc;
+    if (raiseTo > st.currentBet) { st.currentBet = raiseTo; for (const o of st.players) if (o !== p && canAct(o)) o.acted = false; }
+  }
+  p.acted = true;
+  st.toAct = next(p.id);
+}
+function simAward(st) {
+  const live = st.players.filter(p => !p.folded);
+  if (live.length === 1) { live[0].stack += st.players.reduce((s, p) => s + p.total, 0); return; }
+  for (const p of live) p.v = eval7(p.cards.concat(st.board)).v;
+  const levels = [...new Set(st.players.filter(p => p.total > 0).map(p => p.total))].sort((a, b) => a - b);
+  let prev = 0;
+  for (const lv of levels) {
+    const con = st.players.filter(p => p.total >= lv), amount = (lv - prev) * con.length; prev = lv;
+    const elig = con.filter(p => !p.folded); if (!amount) continue;
+    if (!elig.length) { con[0].stack += amount; continue; }
+    const best = Math.max(...elig.map(p => p.v)), ws = elig.filter(p => p.v === best);
+    for (const w of ws) w.stack += amount / ws.length;
+  }
+}
+function simRun(st) {
+  for (let guard = 0; guard < 300; guard++) {
+    if (st.players.filter(p => !p.folded).length === 1) return simAward(st);
+    const actors = st.players.filter(canAct);
+    const done = actors.every(p => p.acted && p.bet === st.currentBet) || (actors.length <= 1 && (actors.length === 0 || actors[0].bet >= st.currentBet));
+    if (done) {
+      for (const p of st.players) { p.bet = 0; p.acted = false; }
+      st.currentBet = 0; st.minRaise = BB; st.street++;
+      if (st.street === 1) st.board.push(st.deck.pop(), st.deck.pop(), st.deck.pop());
+      else if (st.street <= 3) st.board.push(st.deck.pop());
+      else return simAward(st);
+      st.toAct = next(st.button); continue;
+    }
+    let p = st.players[st.toAct];
+    for (let g = 0; !canAct(p) && g < NSEAT; g++) { st.toAct = next(st.toAct); p = st.players[st.toAct]; }
+    const d = st.street === 0 ? cpuPreflop(p) : cpuPostflop(p);
+    if (d.kind === 'raise' && !d.to) d.kind = 'call';
+    simApply(st, p, d.kind, d.to);
+  }
+  simAward(st);
+}
+
+// ---- 相手の範囲の逆算：相手の打ち方と同じ式で、記録された行動の起こりやすさを掛け合わせる ----
+function actionContexts(actions, button) {
+  const bets = {}, total = {}, folded = new Set(), out = [];
+  let cb = 0, street = 0;
+  for (const a of actions) {
+    if (a.st !== street) { street = a.st; for (const k in bets) bets[k] = 0; cb = 0; }
+    if (a.act === 'sb' || a.act === 'bb') { bets[a.seat] = a.amt; total[a.seat] = a.amt; cb = Math.max(cb, a.amt); continue; }
+    const before = bets[a.seat] || 0, pot = Object.values(total).reduce((x, y) => x + y, 0);
+    out.push({ a, street, cb, before, pot, nOpp: NSEAT - folded.size - 1 - (G.players.filter(p => p.stack + p.total === 0).length) });
+    if (a.act === 'fold') folded.add(a.seat);
+    else if (a.act !== 'check') { const add = a.to - before; bets[a.seat] = a.to; total[a.seat] = (total[a.seat] || 0) + add; if (a.to > cb) cb = a.to; }
+  }
+  return out;
+}
+function actProb(o, ctx, h, eqAt, mode) {
+  const P = o.prm, a = ctx.a, pos = a.pos;
+  const want = (a.act === 'raise' || a.act === 'bet') ? 'r' : (a.act === 'fold' ? 'f' : 'c');
+  let pr = 0, pc = 0;
+  if (ctx.street === 0) {
+    const pct = CLASS_PCT[h], toCall = ctx.cb - ctx.before;
+    if (ctx.cb <= BB) {
+      if (pos === 'BB') { pr = pct < 0.12 ? P.agg / 100 : 0; pc = 1 - pr; }
+      else {
+        const canLimp = mode === 'real' && o.type === 'ついてくる';
+        if (o.range.has(h)) { pr = canLimp ? 0.5 + P.agg / 200 : 1; pc = 1 - pr; }
+        else {
+          pr = pct < 0.6 ? P.bluff / 400 : 0;
+          pc = canLimp && pos === 'SB' && pct < 0.45 * Math.pow(2, (P.part - 50) / 50) ? 0.5 * (1 - pr) : 0;
+        }
+      }
+    } else {
+      const loose = Math.pow(2, (P.part - 50) / 50), r = toCall / BB;
+      let cont = 0.16 * loose * (0.6 + P.stick / 125) * clamp(Math.sqrt(3 / Math.max(r, 1)), 0.3, 1.3);
+      if (ctx.cb / BB > 12) cont = Math.min(cont, 0.05);
+      if (pct < cont) { pr = pct < cont * (0.12 + P.agg / 300) ? 1 : 0; pc = 1 - pr; }
+      else pr = (pct < 0.5 && ctx.cb / BB < 8) ? P.bluff / 700 : 0;
+    }
+  } else {
+    const eq = eqAt, toCall = ctx.cb - ctx.before, n = Math.max(1, ctx.nOpp);
+    if (toCall <= 0) {
+      const v = eq > 0.75 - P.agg / 400 ? 0.5 + P.agg / 200 : 0;
+      pr = v + (1 - v) * (P.bluff / 300 / Math.max(1, n - 0.5)); pc = 1 - pr;
+    } else {
+      const need = toCall / (ctx.pot + toCall) * (1.2 - P.stick / 125);
+      const v = eq > 0.8 - P.agg / 500 ? P.agg / 120 : 0;
+      pr = v + (1 - v) * (eq >= need ? 0 : P.bluff / 900); pc = (1 - v) * (eq >= need ? 1 : 0);
+    }
+  }
+  const p = want === 'r' ? pr : want === 'c' ? pc : 1 - pr - pc;
+  return Math.max(0.02, p);   // 式どおりでなくても、少しは残す（逆算の式は近似なので）
+}
+function buildRanges(snap) {
+  const dead = new Set([...snap.players[ME].cards, ...snap.board].map(ck));
+  const combos = [];
+  for (let i = 0; i < 52; i++) for (let j = i + 1; j < 52; j++) {
+    if (dead.has(i + 8) || dead.has(j + 8)) continue;   // ck = r*4+s（r は 2〜14）なので 8〜59
+    combos.push([{ r: (i >> 2) + 2, s: i & 3 }, { r: (j >> 2) + 2, s: j & 3 }]);
+  }
+  const ctxs = actionContexts(snap.actions, snap.button);
+  // フロップ以降は、その時点の場のカードでの強さの順位を勝率の代わりに使う
+  const strengthAt = {};
+  for (const n of [3, 4, 5]) {
+    if (snap.board.length < n) continue;
+    const b = snap.board.slice(0, n), vs = combos.map(c => eval7(c.concat(b)).v);
+    const sorted = vs.slice().sort((x, y) => x - y);
+    strengthAt[n] = vs.map(v => { let lo = 0, hi = sorted.length; while (lo < hi) { const m = (lo + hi) >> 1; if (sorted[m] < v) lo = m + 1; else hi = m; } return lo / sorted.length; });
+  }
+  const ranges = {};
+  for (const o of snap.players) {
+    if (o.human || o.folded || !o.cards.length) continue;
+    o.range = personalRange(snap.posAt[o.id], o.prm.part) || new Set();
+    const mine = ctxs.filter(c => c.a.seat === o.id);
+    const w = combos.map((c, idx) => {
+      const h = handClass(c[0], c[1]); let x = 1;
+      for (const ctx of mine) {
+        const nb = ctx.street === 1 ? 3 : ctx.street === 2 ? 4 : 5;
+        const eq = ctx.street ? Math.pow(strengthAt[nb][idx], Math.max(1, ctx.nOpp)) : 0;
+        x *= actProb(o, ctx, h, eq, snap.mode);
+      }
+      return x;
+    });
+    let sum = 0; const cum = w.map(v => (sum += v));
+    ranges[o.id] = { cum, sum };
+  }
+  return { combos, ranges };
+}
+function sampleHands(snap, R) {
+  const used = new Set([...snap.players[ME].cards, ...snap.board].map(ck)), out = {};
+  for (const id in R.ranges) {
+    const { cum, sum } = R.ranges[id];
+    for (let t = 0; t < 50; t++) {
+      const x = Math.random() * sum; let lo = 0, hi = cum.length - 1;
+      while (lo < hi) { const m = (lo + hi) >> 1; if (cum[m] < x) lo = m + 1; else hi = m; }
+      const c = R.combos[lo];
+      if (used.has(ck(c[0])) || used.has(ck(c[1]))) continue;
+      used.add(ck(c[0])); used.add(ck(c[1])); out[id] = c; break;
+    }
+    if (!out[id]) return null;
+  }
+  const deck = []; for (let r = 2; r <= 14; r++) for (let s = 0; s < 4; s++) if (!used.has(r * 4 + s)) deck.push({ r, s });
+  for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
+  return { hands: out, deck };
+}
+
+// 今の卓（自分の番、行動する前）を写し取る
+function snapshotForEval(kind, to) {
+  const me = G.players[ME];
+  return {
+    players: G.players.map(p => ({ id: p.id, human: p.human, stack: p.stack, bet: p.bet, total: p.total, folded: p.folded, allIn: p.allIn,
+      acted: p.acted, cards: p.cards.slice(), prm: p.prm, type: p.type })),
+    posAt: G.players.map(p => posOf(p.id)), button: G.button, board: G.board.slice(), street: G.street, currentBet: G.currentBet,
+    minRaise: G.minRaise, mode: G.mode, actions: G.hist ? G.hist.actions.slice() : [], chosen: { kind, to }, toCall: G.currentBet - me.bet,
+  };
+}
+function evalOptions(snap) {
+  const me = snap.players[ME], opts = [];
+  if (snap.toCall > 0) opts.push({ kind: 'fold', label: 'フォールド' });
+  opts.push({ kind: 'call', label: snap.toCall > 0 ? 'コール' : 'チェック' });
+  if (me.bet + me.stack > snap.currentBet) {
+    const pot = snap.players.reduce((s, p) => s + p.total, 0);
+    const std = snap.street === 0 ? (snap.currentBet <= BB ? 2.5 * BB : snap.currentBet * 3) : snap.currentBet + (pot + snap.toCall) * 2 / 3;
+    const minTo = snap.currentBet + snap.minRaise, maxTo = me.bet + me.stack;
+    const to = clamp(round50(std), Math.min(minTo, maxTo), maxTo);
+    const lab = snap.currentBet === 0 ? 'ベット' : 'レイズ';
+    opts.push({ kind: 'raise', to, label: `${lab} ${fmtBB(to)}` });
+    if (snap.chosen.kind === 'raise' && snap.chosen.to !== to) opts.push({ kind: 'raise', to: snap.chosen.to, label: `${lab} ${fmtBB(snap.chosen.to)}` });
+  }
+  return opts;
+}
+// n 回のシミュレーションで、行動ごとの平均の損得（チップ）を出す。chunk ごとに区切って画面を止めない
+function evaluateDecision(snap, n, done, chunk = 25) {
+  if (!done) chunk = n;
+  const R = buildRanges(snap), opts = evalOptions(snap);
+  const sums = opts.map(() => 0), sq = opts.map(() => 0); let k = 0;
+  const step = () => {
+    const saveT = T;
+    try {
+      for (let c = 0; c < chunk && k < n; c++, k++) {
+        const smp = sampleHands(snap, R); if (!smp) continue;
+        opts.forEach((o, oi) => {
+          const st = {
+            players: snap.players.map(p => Object.assign({}, p, { cards: p.human ? p.cards.slice() : (smp.hands[p.id] || p.cards).slice(),
+              prm: p.human ? HERO_PRM : p.prm, type: p.human ? '堅実' : p.type })),
+            button: snap.button, board: snap.board.slice(), street: snap.street, currentBet: snap.currentBet, minRaise: snap.minRaise,
+            mode: snap.mode, deck: smp.deck.slice(), eqIters: SIM_EQ_ITERS, toAct: ME,
+          };
+          T = st;
+          const hero = st.players[ME], start = hero.stack + 0;
+          simApply(st, hero, o.kind, o.to);
+          simRun(st);
+          const res = hero.stack - start - (snap.players[ME].stack - start);   // 行動する前の持ち点からの増減
+          sums[oi] += res; sq[oi] += res * res;
+        });
+      }
+    } finally { T = saveT; }
+    if (k < n && done) return setTimeout(step, 0);
+    const out = opts.map((o, i) => ({ ...o, ev: sums[i] / k, se: Math.sqrt(Math.max(0, sq[i] / k - (sums[i] / k) ** 2) / k) }));
+    if (done) done(out); else return out;
+  };
+  return step();
 }
 
 // =========================================================

@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261215001149';
+const APP_VERSION = '20261215002333';
 // iPhone のホーム画面アプリは古い版を覚えていることがあるので、開いたときに新しい版があれば読み直す
 (async () => {
   try {
@@ -668,6 +668,16 @@ function legalRaiseTo(p, to) {
 
 function cpuPreflop(p) {
   const P = p.prm, h = handClass(p.cards[0], p.cards[1]), pos = posOf(p.id);
+  const tp = tableProbs(p, pos, h, actionsOf(T));
+  if (tp) {
+    const x = Math.random();
+    if (x < tp.r) {
+      const to = tp.facing ? T.currentBet * (2.8 + P.size / 100 * 1.2) : (pos === 'SB' ? 3 * BB : BB * (2 + P.size / 100));
+      return { kind: 'raise', to: legalRaiseTo(p, to) };
+    }
+    if (x < tp.r + tp.c) return { kind: 'call' };
+    return { kind: T.currentBet - p.bet <= 0 ? 'call' : 'fold' };
+  }
   const toCall = T.currentBet - p.bet, pct = CLASS_PCT[h];
   const raised = T.currentBet > BB;
   const sizeMul = 1 + P.size / 100;                  // 1.0〜2.0
@@ -704,6 +714,42 @@ function cpuPreflop(p) {
   const legal = legalRaiseTo(p, T.currentBet * 3);
   if (legal && Math.random() < P.bluff / 700 && pct < 0.5 && reraises < 8) return { kind: 'raise', to: legal };
   return { kind: 'fold' };
+}
+
+// ---- コンピューターのプリフロップを ART/GTO の表に基づかせる（12/15）----
+// 「堅実な人」の真ん中の数字なら表どおり。ほかの型は、パラメーターで表からずらす
+const NEUTRAL = { part: 50, agg: 72, bluff: 37, stick: 47 };
+function spotPlay(sp) {
+  if (sp._play === undefined) {
+    let t = 0; for (const k of ALL_CLASSES) t += ((sp.r[k] || 0) + (sp.c[k] || 0)) / 100 * (k.length === 2 ? 6 : k[2] === 's' ? 4 : 12);
+    sp._play = t / 1326;
+  }
+  return sp._play;
+}
+function actionsOf(st) { return st === G ? (G.hist ? G.hist.actions : []) : (st.actions || []); }
+function tableProbs(p, pos, h, actions) {
+  if (!PREFLOP || !PREFLOP.spots) return null;
+  const H = preflopHistory(actions); if (H.limp) return null;
+  let sp = null; for (const k of H.keys) { sp = PREFLOP.spots[pos + '|' + k]; if (sp) break; }
+  if (!sp) return null;
+  const P = p.prm, facing = H.raises > 0;
+  const r0 = (sp.r[h] || 0) / 100, c0 = (sp.c[h] || 0) / 100, play = r0 + c0, pct = CLASS_PCT[h];
+  // 参加の広さ（レイズを受けたときは粘り強さも）：表より広く／狭く
+  const loose = Math.pow(2, (P.part - NEUTRAL.part) / 50) * (facing ? Math.pow(2, (P.stick - NEUTRAL.stick) / 60) : 1);
+  const base = spotPlay(sp);
+  let np;
+  if (loose >= 1) np = play + (1 - play) * (pct < Math.min(0.95, base * loose) ? Math.min(1, loose - 1) : 0);
+  else np = play * (pct < base * loose ? 1 : loose * loose);       // 狭くするときは弱い手から落とす
+  // 強気さ：参加するときのレイズの割合を寄せる（最初に参加する場面はレイズだけ）
+  let share = play > 0 ? r0 / play : (facing ? 0.3 : 1);
+  if (facing) share = clamp(share + (P.agg - NEUTRAL.agg) / 100, 0, 1); else share = 1;
+  let R = np * share, C = np * (1 - share);
+  // ブラフの多さ：表の外の手で、たまにレイズ
+  R += Math.max(0, P.bluff - NEUTRAL.bluff) / 400 * (1 - np) * (pct < 0.7 ? 1 : 0);
+  // リンプは実戦モードの「ついてくる人」だけ
+  if (!facing && T.mode === 'real' && p.type === 'ついてくる') { const lim = R * (1 - (0.5 + P.agg / 200)); R -= lim; C += lim; }
+  R = clamp(R, 0, 1); C = clamp(C, 0, 1 - R);
+  return { r: R, c: C, facing };
 }
 
 function betFraction(P) {
@@ -744,7 +790,7 @@ const SIM_EQ_ITERS = 30;                                                     // 
 
 function simPost(p, a) { a = Math.min(a, p.stack); p.stack -= a; p.bet += a; p.total += a; if (p.stack === 0) p.allIn = true; }
 function simApply(st, p, kind, raiseTo) {
-  const toCall = st.currentBet - p.bet;
+  const toCall = st.currentBet - p.bet, betBefore = st.currentBet;
   if (kind === 'fold') p.folded = true;
   else if (kind === 'call') { if (toCall > 0) simPost(p, toCall); }
   else {
@@ -753,6 +799,10 @@ function simApply(st, p, kind, raiseTo) {
     simPost(p, raiseTo - p.bet);
     if (inc >= st.minRaise) st.minRaise = inc;
     if (raiseTo > st.currentBet) { st.currentBet = raiseTo; for (const o of st.players) if (o !== p && canAct(o)) o.acted = false; }
+  }
+  if (st.actions && st.street === 0) {
+    const act = kind === 'fold' ? 'fold' : kind === 'call' ? (toCall <= 0 ? 'check' : 'call') : (betBefore === 0 ? 'bet' : 'raise');
+    st.actions.push({ st: 0, seat: p.id, pos: posOf(p.id), act, to: p.bet, allIn: p.allIn || undefined });
   }
   p.acted = true;
   st.toAct = next(p.id);
@@ -801,7 +851,7 @@ function actionContexts(actions, button) {
     if (a.st !== street) { street = a.st; for (const k in bets) bets[k] = 0; cb = 0; }
     if (a.act === 'sb' || a.act === 'bb') { bets[a.seat] = a.amt; total[a.seat] = a.amt; cb = Math.max(cb, a.amt); continue; }
     const before = bets[a.seat] || 0, pot = Object.values(total).reduce((x, y) => x + y, 0);
-    out.push({ a, street, cb, before, pot, nOpp: NSEAT - folded.size - 1 - (G.players.filter(p => p.stack + p.total === 0).length) });
+    out.push({ a, prior: actions.slice(0, actions.indexOf(a)), street, cb, before, pot, nOpp: NSEAT - folded.size - 1 - (G.players.filter(p => p.stack + p.total === 0).length) });
     if (a.act === 'fold') folded.add(a.seat);
     else if (a.act !== 'check') { const add = a.to - before; bets[a.seat] = a.to; total[a.seat] = (total[a.seat] || 0) + add; if (a.to > cb) cb = a.to; }
   }
@@ -811,7 +861,9 @@ function actProb(o, ctx, h, eqAt, mode) {
   const P = o.prm, a = ctx.a, pos = a.pos;
   const want = (a.act === 'raise' || a.act === 'bet') ? 'r' : (a.act === 'fold' ? 'f' : 'c');
   let pr = 0, pc = 0;
-  if (ctx.street === 0) {
+  const tp = ctx.street === 0 ? tableProbs(o, pos, h, ctx.prior) : null;
+  if (tp) { pr = tp.r; pc = tp.c; }
+  else if (ctx.street === 0) {
     const pct = CLASS_PCT[h], toCall = ctx.cb - ctx.before;
     if (ctx.cb <= BB) {
       if (pos === 'BB') { pr = pct < 0.12 ? P.agg / 100 : 0; pc = 1 - pr; }
@@ -937,7 +989,7 @@ function evaluateDecision(snap, n, done, chunk = 25) {
             players: snap.players.map(p => Object.assign({}, p, { cards: p.human ? p.cards.slice() : (smp.hands[p.id] || p.cards).slice(),
               prm: p.human ? HERO_PRM : p.prm, type: p.human ? '堅実' : p.type })),
             button: snap.button, board: snap.board.slice(), street: snap.street, currentBet: snap.currentBet, minRaise: snap.minRaise,
-            mode: snap.mode, deck: smp.deck.slice(), eqIters: SIM_EQ_ITERS, toAct: ME,
+            mode: snap.mode, deck: smp.deck.slice(), eqIters: SIM_EQ_ITERS, toAct: ME, actions: snap.actions.slice(),
           };
           T = st;
           const hero = st.players[ME], start = hero.stack + 0;
@@ -971,8 +1023,8 @@ const pctTxt = (f) => Math.round(f * 100) + '%';
 // プリフロップの流れを、表の名前の形（例：UTG_RFI_BTN_3bet）にする
 const LV = ['RFI', '3bet', '4bet', '5bet', '6bet'];
 const LV_JA = { RFI: 'レイズ', '3bet': '3ベット', '4bet': '4ベット', '5bet': '5ベット', '5bet_small': '5ベット', '6bet': '6ベット' };
-function preflopHistory() {
-  const acts = (G.hist ? G.hist.actions : []).filter(a => a.st === 0 && a.act !== 'sb' && a.act !== 'bb');
+function preflopHistory(actions) {
+  const acts = (actions || (G.hist ? G.hist.actions : [])).filter(a => a.st === 0 && a.act !== 'sb' && a.act !== 'bb');
   const toks = [], ja = [], acted = new Set(); let raises = 0, limp = false;
   for (const a of acts) {
     if (a.act === 'fold') { if (acted.has(a.seat)) { toks.push([`${a.pos}_fold`]); ja.push(`${a.pos} フォールド`); } continue; }

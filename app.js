@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261217035202';
+const APP_VERSION = '20261217035931';
 // iPhone のホーム画面アプリは古い版を覚えていることがあるので、開いたときに新しい版があれば読み直す
 (async () => {
   try {
@@ -260,9 +260,11 @@ function newPlayer(i) {
 // ---- 常連（12/17）：16 人から5人を選んで座らせる。性格の数字は人ごとに固定で、毎回少しだけ揺れる ----
 // 仙人が座る確率：あなたの段級位が上がるほど高い（10級 3% → 初段 13% → 九段 28%）
 const senninRate = (idx) => 0.03 + 0.25 * Math.pow(idx / 18, 1.5);
-function seatRegulars() {
+function seatRegulars(table) {
   const sennin = ROSTER.find(r => r.type === '仙人');
-  const pool = ROSTER.filter(r => r !== sennin); for (let i = pool.length - 1; i > 0; i--) { const j = rndInt(0, i); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+  // 卓の重みで5人を選ぶ（重いほど選ばれやすい。同じ人は1回だけ）
+  const left = ROSTER.filter(r => r !== sennin && (table ? table.weight(r) : 1) > 0), pool = [];
+  while (pool.length < 5 && left.length) { const w = left.map(r => table ? table.weight(r) : 1), tot = w.reduce((a, b) => a + b); let x = Math.random() * tot, i = 0; while ((x -= w[i]) > 0) i++; pool.push(left.splice(Math.min(i, left.length - 1), 1)[0]); }
   if (sennin && Math.random() < senninRate(getRank().idx)) pool.splice(rndInt(0, 4), 0, sennin);
   let k = 0; for (const p of G.players) if (!p.human) setRegular(p, pool[k++]);
 }
@@ -301,11 +303,15 @@ function newDeck() {
   return d;
 }
 
-function startGame(mode) {
+function startGame(mode, tbl = 0) {
+  if (mode === 'real') {   // 参加費を払う（足りなければ初級卓だけ無料で、賞金は半分）
+    const t = TABLES[tbl], free = getCoins() < t.fee;
+    G.table = tbl; G.tableFree = free; if (!free) setCoins(getCoins() - t.fee);
+  } else { G.table = null; G.tableFree = false; }
   G.token++; G.mode = mode; G.showType = false; updateTypeBtn(); G.handNo = 0;
   document.body.classList.toggle('mode-real', mode === 'real');   // トーナメントは採点の欄を出さない
   G.players = Array.from({ length: NSEAT }, (_, i) => newPlayer(i));
-  seatRegulars();
+  seatRegulars(mode === 'real' ? TABLES[G.table] : TABLES[0]);
   G.button = rndInt(0, NSEAT - 1);
   G.tourId = mode === 'real' ? Date.now().toString(36) : null; G.maxStack = START_STACK; G.tourOver = false; G.tourHists = [];
   $('endBox').classList.add('hidden');
@@ -345,7 +351,7 @@ function startHand(first) {
   G.hist = G.curHist = {
     v: 1, id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), t: new Date().toISOString(),
     mode: G.mode, handNo: G.handNo, blinds: [SB, BB],
-    tour: G.mode === 'real' ? { id: G.tourId, level: G.level, players: activeCount() } : undefined,
+    tour: G.mode === 'real' ? { id: G.tourId, level: G.level, players: activeCount(), table: G.table, fee: TABLES[G.table].fee, free: G.tableFree || undefined } : undefined,
     seats: G.players.map(p => ({ seat: p.id, pos: posOf(p.id), me: p.human, type: p.human ? null : p.type, who: p.who,
       start: p.stack + p.total, sitOut: p.folded && !p.cards.length, out: p.out || undefined })),
     hero: { seat: ME, pos: posOf(ME), cards: me.cards.map(cardStr), start: me.stack + me.total },
@@ -548,16 +554,24 @@ function tourAfterHand() {
   if (me.out || left === 1) {
     if (!me.out) me.place = 1;
     const champ = G.players.find(p => !p.out);
-    G.tourOver = { place: me.place, of: NSEAT, hands: G.handNo, maxStack: G.maxStack, level: G.level, champion: champ ? champ.id : null };
+    const prize = prizeOf(TABLES[G.table].fee, me.place, G.tableFree);
+    G.tourOver = { place: me.place, of: NSEAT, hands: G.handNo, maxStack: G.maxStack, level: G.level, champion: champ ? champ.id : null, table: G.table, prize };
     const before = getRank(), res = applyPlace(before, me.place);
     G.rankRes = { before, after: res.st, delta: res.delta, change: res.change };
     lsSet(LS_RANK, JSON.stringify(res.st));
+    // コイン：賞金と、はじめての昇級／昇段のごほうび（控えに足す。正本は記録から計算）
+    let bonus = 0; const seenMax = +(lsGet('pokerRankMax') || 0); for (let i = seenMax + 1; i <= res.st.idx; i++) bonus += rankUpCoins(i);
+    if (res.st.idx > seenMax) lsSet('pokerRankMax', String(res.st.idx));
+    G.rankRes.bonus = bonus; setCoins(getCoins() + prize + bonus);
     if (G.hist) G.hist.tourEnd = G.tourOver;
   }
 }
 function showTourEnd() {
   const t = G.tourOver; if (!t) return;
   $('endTitle').textContent = t.place === 1 ? '優勝！' : `${t.of}人中 ${t.place}位`;
+  const tb = TABLES[t.table || 0], fee = G.tableFree ? 0 : tb.fee;
+  $('endCoins').innerHTML = `${tb.name}　参加費 −${fee.toLocaleString()}　賞金 ${t.prize ? '＋' + t.prize.toLocaleString() : '0'}` +
+    (G.rankRes && G.rankRes.bonus ? `　昇級・昇段 ＋${G.rankRes.bonus.toLocaleString()}` : '') + `<br>🪙 <b>${getCoins().toLocaleString()}</b> コイン`;
   $('endBody').innerHTML = `<div><small>ハンド数</small><b>${t.hands}</b></div><div><small>最高の持ち点</small><b>${t.maxStack.toLocaleString()}</b></div><div><small>最後のレベル</small><b>Lv${t.level}</b></div>`;
   $('endReview').innerHTML = tourReviewHTML();
   const rr = G.rankRes;
@@ -637,6 +651,52 @@ function rankHTML(st) {
 }
 function updateRankBox() { const el = $('rankBox'); if (el) el.innerHTML = `<small>あなたの段級位</small>` + rankHTML(getRank()); }
 
+// ---- コインと卓（12/17）----
+// コインはずっと貯まる持ち物（アプリの中だけ）。トーナメントの参加費を払い、3位までが賞金をもらう（1位 50%・2位 30%・3位 20%）
+// 入り口：実績のごほうび・毎日のボーナス（遊んだ日ごと）・昇級／昇段（はじめてその段級位になったとき）
+// 正本は GitHub のハンドの記録（各トーナメントの参加費と結果）。アプリを開くたびに計算し直す
+const START_COINS = 1000, DAILY_COINS = 100, PRIZE_SHARE = [0.5, 0.3, 0.2], LS_COINS = 'pokerCoins';
+// 上の卓ほど強い人が座りやすい（6万ハンドの測定で勝っていた順。tools/type-strength.js）
+const STRONG10 = ['kuroki', 'mori', 'matsumoto', 'fujita', 'yamamoto', 'ogawa', 'yoshida', 'nakamura', 'takahashi', 'ishii'];
+const TABLES = [
+  { name: '初級卓', fee: 100, minRank: 0, weight: () => 1 },
+  { name: '中級卓', fee: 500, minRank: 9, weight: (r) => r.type === 'ついてくる' ? 0.5 : 1 },
+  { name: '上級卓', fee: 2000, minRank: 12, weight: (r) => STRONG10.includes(r.id) ? 1 : 0.1 },
+  { name: '名人卓', fee: 10000, minRank: 15, weight: (r) => STRONG10.slice(0, 6).includes(r.id) ? 1 : 0 },
+];
+const ACH_COINS = { t1: 200, t2: 500, t3: 1000, t4: 500, t5: 500, r1: 300, r2: 500, r3: 1000, r4: 2000, r5: 5000, h1: 300, h2: 500, h3: 1000,
+  b1: 300, b2: 300, b3: 300, p1: 500, p2: 500, p3: 500, p4: 1000, n1: 300, n2: 500, n3: 1000, n4: 500 };
+const rankUpCoins = (idx) => idx < 10 ? 50 : 200 * (idx - 9);      // 昇級 50、d 段に初めて上がったとき 200×d
+const jstDay = (iso) => new Date(new Date(iso).getTime() + 9 * 3600e3).toISOString().slice(0, 10);
+const prizeOf = (fee, place, free) => place <= 3 ? Math.round(6 * fee * PRIZE_SHARE[place - 1] * (free ? 0.5 : 1)) : 0;
+function coinsFrom(hands, got) {   // hands：古い順
+  let c = START_COINS; const days = new Set(), tours = new Set(); let st = { idx: 0, pts: 0 }, mx = 0;
+  for (const h of hands) {
+    days.add(jstDay(h.t));
+    if (h.mode === 'real' && h.tour && h.tour.fee !== undefined && !tours.has(h.tour.id)) { tours.add(h.tour.id); if (!h.tour.free) c -= h.tour.fee; }
+    if (h.tourEnd && h.mode === 'real') {
+      c += h.tourEnd.prize || 0;
+      st = applyPlace(st, h.tourEnd.place).st; while (mx < st.idx) { mx++; c += rankUpCoins(mx); }
+    }
+  }
+  c += days.size * DAILY_COINS;
+  for (const k in got) c += ACH_COINS[k] || 0;
+  return c;
+}
+function getCoins() { const v = +lsGet(LS_COINS); return isFinite(v) && lsGet(LS_COINS) !== null ? v : START_COINS; }
+function setCoins(v) { lsSet(LS_COINS, String(v)); updateCoinBox(); }
+function updateCoinBox() { const el = $('coinBox'); if (el) el.innerHTML = `🪙 <b>${getCoins().toLocaleString()}</b> コイン`; }
+function showTables() {
+  const rank = getRank().idx, coins = getCoins();
+  $('tableList').innerHTML = TABLES.map((t, i) => {
+    const okRank = rank >= t.minRank, okCoin = coins >= t.fee, free = i === 0 && !okCoin;
+    const why = !okRank ? `${RANK_NAMES[t.minRank]}以上で入れます` : !okCoin && !free ? 'コインが足りません' : free ? 'コインが足りないので無料で入れます（賞金は半分）' : '';
+    return `<button class="tbl ${okRank && (okCoin || free) ? '' : 'lock'}" data-tbl="${i}" ${okRank && (okCoin || free) ? '' : 'disabled'}>
+      <b>${t.name}</b><span>参加費 ${free ? '<s>' + t.fee.toLocaleString() + '</s> 0' : t.fee.toLocaleString()}　1位 ${prizeOf(t.fee, 1, free).toLocaleString()}</span>${why ? `<small>${why}</small>` : ''}</button>`;
+  }).join('');
+  $('tableBox').classList.remove('hidden');
+}
+
 // ---- 実績（12/17）：GitHub のハンドの記録から計算する。もらえたら画面の上にお知らせ ----
 const ACH = [
   ['t1', 'トーナメント', 'はじめの一歩', 'トーナメントを1回終える'],
@@ -684,7 +744,8 @@ function updateAch(hands, quiet) {
   let old = {}; try { old = JSON.parse(lsGet(LS_ACH) || '{}'); } catch (e) { }
   const fresh = Object.keys(got).filter(k => !old[k]);
   lsSet(LS_ACH, JSON.stringify(got)); updateAchBtn();
-  if (!quiet) fresh.forEach((id, k) => { const a = ACH.find(x => x[0] === id); later(() => toast(`🏅 実績「<b>${a[2]}</b>」をもらいました`), 600 + k * 2600); });
+  if (!quiet) { fresh.forEach((id, k) => { const a = ACH.find(x => x[0] === id); later(() => toast(`🏅 実績「<b>${a[2]}</b>」をもらいました（🪙＋${ACH_COINS[id]}）`), 600 + k * 2600); });
+    if (fresh.length) setCoins(coinsFrom(hands, got)); }
 }
 function localHands() {
   const all = [].concat(...Object.values(getHandCache()), getPending()); const seen = new Set();
@@ -709,6 +770,9 @@ async function rebuildBook() {
     const seen = getNickSeen(); for (const k in book) if (book[k].nick) seen[k] = 1;   // 作り直しで見つかった二つ名は、お知らせを出さない
     lsSet(LS_BOOK, JSON.stringify(book)); lsSet(LS_NICKSEEN, JSON.stringify(seen));
     updateAch(hands, true);
+    let got = {}; try { got = JSON.parse(lsGet(LS_ACH) || '{}'); } catch (e) { }
+    setCoins(coinsFrom(hands, got));
+    lsSet('pokerRankMax', String(rankMaxFrom(hands)));
   } catch (e) { }
 }
 // 1ハンド終わるごとの更新（控えに足すだけ。正本はハンドの記録）
@@ -1764,7 +1828,10 @@ $('btnAchBack').onclick = () => { $('ach').classList.add('hidden'); $('start').c
 updateAchBtn();
 $('btnStatsBack').onclick = () => { $('stats').classList.add('hidden'); $('start').classList.remove('hidden'); };
 document.querySelectorAll('[data-sf]').forEach(b => b.onclick = () => { G.statsFilter = b.dataset.sf; renderStats(); });
-document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => startGame(b.dataset.mode));
+document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => b.dataset.mode === 'real' ? showTables() : startGame(b.dataset.mode));
+$('tableList').addEventListener('click', (e) => { const b = e.target.closest('[data-tbl]'); if (!b || b.disabled) return; $('tableBox').classList.add('hidden'); startGame('real', +b.dataset.tbl); });
+$('tableClose').onclick = () => $('tableBox').classList.add('hidden');
+updateCoinBox();
 updateRankBox();
 $('btnBack').onclick = () => { updateRankBox(); G.token++; G.handOver = true; $('game').classList.add('hidden'); $('start').classList.remove('hidden'); sendPending(); };
 function updateTypeBtn() { $('btnType').textContent = G.showType ? '型を隠す' : '型を見る'; $('btnType').classList.toggle('on', G.showType); }
@@ -1783,7 +1850,7 @@ $('seats').addEventListener('click', (e) => {
   const r = e.target.closest('[data-sd]'); if (!r || G.street !== 4) return;
   setSdFocus(+r.dataset.sd); render();
 });
-$('endAgain').onclick = () => startGame('real');
+$('endAgain').onclick = () => { $('endBox').classList.add('hidden'); showTables(); };
 $('endBack').onclick = () => { $('endBox').classList.add('hidden'); $('btnBack').click(); };
 $('score').addEventListener('click', () => { if ($('score').innerHTML) $('score').classList.toggle('open'); });
 $('profClose').onclick = () => $('profBox').classList.add('hidden');

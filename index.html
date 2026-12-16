@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="manifest" href="manifest.json">
 <title>ポーカー</title>
-<link rel="stylesheet" href="style.css?v=20261217035202">
+<link rel="stylesheet" href="style.css?v=20261217035931">
 </head>
 <body>
 
@@ -19,6 +19,7 @@
   <h1>ポーカー</h1>
   <p class="sub">6人卓・練習はキャッシュゲーム、実戦はトーナメント</p>
   <div id="rankBox"></div>
+  <div id="coinBox"></div>
   <button class="big" data-mode="practice">練習モード<small>毎ハンド100BBに自動補充・採点あり</small></button>
   <button class="big" data-mode="real">実戦モード（トーナメント）<small>補充なし・10ハンドごとにブラインドが上がる・最後の1人まで</small></button>
   <button id="btnStats" class="big">分析を見る<small>自分がどういうプレイヤーか</small></button>
@@ -76,6 +77,7 @@
       <p class="endSub">トーナメント終了</p>
       <h2 id="endTitle"></h2>
       <div id="endRank"></div>
+      <div id="endCoins"></div>
       <div id="endBody" class="endGrid"></div>
       <div id="endReview"></div>
       <div class="endBtns"><button id="endBack" class="act fold">モードに戻る</button><button id="endAgain" class="act raise">もう一度</button></div>
@@ -113,9 +115,11 @@
   </div>
 </section>
 
+<!-- 卓を選ぶ -->
+<div id="tableBox" class="hidden"><div class="tableCard"><h3>卓を選ぶ</h3><div id="tableList"></div><button id="tableClose" class="act fold">やめる</button></div></div>
 <div id="toast" class="hidden"></div>
-<script src="faces.js?v=20261217035202"></script>
-<script src="roster.js?v=20261217035202"></script>
-<script src="app.js?v=20261217035202"></script>
+<script src="faces.js?v=20261217035931"></script>
+<script src="roster.js?v=20261217035931"></script>
+<script src="app.js?v=20261217035931"></script>
 </body>
 </html>

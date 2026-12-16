@@ -492,3 +492,15 @@ body.mode-real #game #score{display:none}
 .ach.on{opacity:1;border-color:rgba(216,178,90,.55);box-shadow:0 0 12px rgba(216,178,90,.15)}
 .achIcon{font-size:22px} .ach b{display:block;font-size:14px;margin:2px 0;color:var(--text)} .ach.on b{color:var(--gold2)}
 .ach small{font-size:11px;color:var(--muted);line-height:1.4}
+
+/* コインと卓（12/17） */
+#coinBox{text-align:center;font-size:14px;color:#c9b58a;margin-top:-6px} #coinBox b{font-size:18px;color:var(--gold2)}
+#endCoins{font-size:12px;color:#c9b58a;margin:-4px 0 12px;line-height:1.6} #endCoins b{font-size:16px;color:var(--gold2)}
+#tableBox{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(5,4,3,.72);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+.tableCard{width:min(88vw,340px);padding:16px 14px 12px;border-radius:18px;background:linear-gradient(#21180f,#120d09);border:1px solid #8a6a2a;box-shadow:0 12px 40px rgba(0,0,0,.7);animation:aPop .22s ease-out both}
+.tableCard h3{margin:0 0 10px;text-align:center;font:700 20px/1.2 "Hiragino Mincho ProN",serif;color:var(--gold2)}
+#tableList{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
+.tbl{text-align:left;padding:10px 12px;border-radius:12px;background:linear-gradient(#2c221a,#1a140f);border:1px solid rgba(216,178,90,.45)}
+.tbl b{display:block;font-size:17px;color:var(--gold2)} .tbl span{font-size:13px;color:var(--text)} .tbl small{display:block;font-size:11px;color:var(--muted);margin-top:2px}
+.tbl.lock{opacity:.45} .tbl s{color:var(--muted)}
+.tableCard .act{width:100%}

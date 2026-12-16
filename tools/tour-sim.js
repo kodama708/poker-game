@@ -5,7 +5,7 @@ const code=fs.readFileSync(process.argv[2],'utf8'), table=fs.readFileSync(proces
 const el=()=>({classList:{add(){},remove(){},toggle(){}},style:{},innerHTML:'',textContent:'',children:[],appendChild(){},addEventListener(){},click(){},dataset:{}});
 const q=[];const ctx={console,Math,Set,Array,Object,Number,JSON,Date,performance:{now:()=>Date.now()},matchMedia:()=>({matches:true}),document:{getElementById:()=>el(),querySelectorAll:()=>[],createElement:el},setTimeout:(f)=>{q.push(f);return 1},fetch:()=>Promise.reject(),localStorage:{getItem(){return null},setItem(){},removeItem(){}}};
 vm.createContext(ctx);
-vm.runInContext(code+`;PREFLOP=JSON.parse(${JSON.stringify(table)});
+vm.runInContext(code+`;PREFLOP=JSON.parse(${JSON.stringify(table)}); if(typeof setPushFold==="function") setPushFold(JSON.parse(${JSON.stringify(fs.readFileSync(process.argv[2].replace(/app.js$/,"pushfold.json"),"utf8"))}));
 gradeBySim=function(){}; gradePreflop=function(){}; recordHand=function(){};
 showControls=function(){ const me=G.players[ME]; me.prm=me.prm||HERO_PRM; me.type='堅実'; const d=G.street===0?cpuPreflop(me):cpuPostflop(me); if(d.kind==='raise'&&!d.to)d.kind='call'; humanAct(d.kind,d.to); };
 globalThis.G=G;globalThis.startGame=startGame;globalThis.startHand=startHand;`,ctx);

@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261217011539';
+const APP_VERSION = '20261217012023';
 // iPhone のホーム画面アプリは古い版を覚えていることがあるので、開いたときに新しい版があれば読み直す
 (async () => {
   try {
@@ -41,6 +41,20 @@ const RFI_CHART = {
 // 規約が「自分の勉強と遊びのため」なので、公開の poker-game には置かない
 const DATA_URL = 'https://api.github.com/repos/kodama708/poker-data/contents/preflop.json';
 const LS_TOKEN = 'pokerDataToken', LS_TABLE = 'pokerPreflop';
+// トーナメントで持ち点が少ないときのプッシュ・オア・フォールドの表（自分たちで計算、tools/pushfold/）（12/17）
+let PF = null;
+async function loadPushFold() {
+  try { const r = await fetch('pushfold.json?v=' + APP_VERSION); setPushFold(await r.json()); } catch (e) { PF = null; }
+}
+function setPushFold(j) {
+  {
+    const cls = j.classes.split(' '), idx = {}; cls.forEach((c, i) => idx[c] = i);
+    const bits = (hx) => { const a = new Uint8Array(169); for (let q = 0; q < hx.length; q++) { const v = parseInt(hx[q], 16); for (let b = 0; b < 4; b++) if (q * 4 + b < 169) a[q * 4 + b] = (v >> (3 - b)) & 1; } return a; };
+    const t = {}; for (const n in j.tables) { t[n] = {}; for (const s in j.tables[n]) { t[n][s] = {}; for (const k in j.tables[n][s]) t[n][s][k] = bits(j.tables[n][s][k]); } }
+    PF = { idx, t };
+  }
+}
+loadPushFold();
 let PREFLOP = null;                     // { rfi: {UTG:{raise:{AKs:1,...}}}, vsOpen: {'BB_vs_BTN':{raise:{},call:{}}} }
 function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { } }
@@ -719,8 +733,57 @@ function legalRaiseTo(p, to) {
   return clamp(round50(to), Math.min(minTo, maxTo), maxTo);
 }
 
+// ---- 持ち点が少ないとき（実質 25BB 未満）のプリフロップ（12/17）----
+// プッシュ・オア・フォールドの表を土台に、型でずらす。表を引くときの持ち点を、ゆるい人ほど小さく見せる（＝広くオールイン）
+const SHORT_BB = 25;
+function effStackBB(p) {   // 自分と、まだ降りていない一番持ち点の多い相手の、少ない方（BB 単位）
+  let mx = 0; for (const o of T.players) if (o !== p && !o.folded && !o.out) mx = Math.max(mx, o.stack + o.bet);
+  return Math.min(p.stack + p.bet, mx) / BB;
+}
+function pfLookup(n, S, key, h) {
+  const tn = PF && PF.t[Math.min(6, Math.max(2, n))]; if (!tn) return null;
+  const row = tn[clamp(Math.round(S), 1, 25)]; const a = row && row[key]; return a ? a[PF.idx[h]] === 1 : null;
+}
+function cpuShortPreflop(p, h, pos, eff) {
+  const shove = () => (p.stack + p.bet > T.currentBet ? { kind: 'raise', to: p.stack + p.bet } : { kind: 'call' });
+  const P = p.prm, n = T.players.filter(o => !o.out).length;
+  // 型の差をはっきり出すため、100BB のときより強く効かせる（堅実の真ん中＝表どおり）
+  const loose = Math.pow(2, (P.part - 50) / 40 + (P.agg - 72) / 80);   // オールインの広さ：参加の広さと強気さ
+  const stick = Math.pow(2, (P.stick - 50) / 40 + (P.part - 50) / 80); // コールの広さ：粘り強さと参加の広さ
+  const allInTo = p.stack + p.bet;
+  const acts = actionsOf(T).filter(a => a.st === 0 && a.act === 'raise');
+  if (T.currentBet <= BB) {
+    // 誰もレイズしていない（前は全員降りたか、リンプ）
+    if (pos === 'BB') return { kind: 'call' };                         // チェック
+    const push = pfLookup(n, eff / loose, pos, h);
+    if (push === null) return null;
+    if (push) {
+      // ついてくる人は、持ち点にまだ余裕があれば、オールインの代わりにリンプしたがる
+      if (p.type === 'ついてくる' && eff >= 8 && Math.random() > P.agg / 100) return { kind: 'call' };
+      return shove();
+    }
+    // ブラフの多い人（荒らす人）は、表の外の手でもときどきオールインする
+    if (P.bluff > 45 && CLASS_PCT[h] < 0.8 && Math.random() < (P.bluff - 45) / 150) return shove();
+    // ついてくる人は、表の外でもそこそこの手ならリンプする
+    if (p.type === 'ついてくる' && eff >= 8 && CLASS_PCT[h] < 0.35 * loose) return { kind: 'call' };
+    return { kind: 'fold' };
+  }
+  // レイズかオールインを受けている：最後にレイズした人の席から、コールの表を引く
+  const last = acts[acts.length - 1]; if (!last) return null;
+  const raiser = T.players[last.seat];
+  const S = Math.min(p.stack + p.bet, raiser.stack + raiser.bet) / BB;
+  let ok = pfLookup(n, S / stick, `${posOf(last.seat)}>${pos}`, h);
+  if (ok === null) ok = pfLookup(2, S / stick, 'SB>BB', h);               // 表にない並び（リンプのあとなど）は1対1の表で代わりにする
+  if (!ok) return { kind: T.currentBet - p.bet <= 0 ? 'call' : 'fold' };
+  // 相手がまだオールインでなければ、オールインで返す（ついてくる人はコールだけのことも）
+  if (!raiser.allIn && T.currentBet < allInTo && !(p.type === 'ついてくる' && Math.random() > P.agg / 100)) return shove();
+  return { kind: 'call' };
+}
+
 function cpuPreflop(p) {
   const P = p.prm, h = handClass(p.cards[0], p.cards[1]), pos = posOf(p.id);
+  const eff = effStackBB(p);
+  if (eff < SHORT_BB && PF) { const d = cpuShortPreflop(p, h, pos, eff); if (d) return d; }
   const tp = tableProbs(p, pos, h, actionsOf(T));
   if (tp) {
     const x = Math.random();

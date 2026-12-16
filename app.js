@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261216215536';
+const APP_VERSION = '20261217001654';
 // iPhone のホーム画面アプリは古い版を覚えていることがあるので、開いたときに新しい版があれば読み直す
 (async () => {
   try {
@@ -64,10 +64,10 @@ function updateTableStatus(err) {
 // ---------- 相手の型（パラメーターの範囲。数字は遊びながら調整する） ----------
 // 参加の広さ / 強気さ / ブラフの多さ / 粘り強さ / 賭ける額の大きさ（各 1〜100）
 const TYPES = [
-  { name: '慎重',     part: [10, 35], agg: [10, 40], bluff: [5, 25],  stick: [10, 40], size: [20, 60] },
+  { name: '慎重',     part: [1, 15],  agg: [10, 40], bluff: [5, 25],  stick: [5, 30],  size: [20, 60] },
   { name: '堅実',     part: [40, 60], agg: [60, 85], bluff: [25, 50], stick: [35, 60], size: [40, 70] },
   { name: 'ついてくる', part: [70, 95], agg: [10, 40], bluff: [5, 30],  stick: [70, 95], size: [20, 60] },
-  { name: '荒らす',   part: [70, 95], agg: [70, 95], bluff: [60, 90], stick: [40, 70], size: [50, 90] },
+  { name: '荒らす',   part: [55, 80], agg: [80, 100], bluff: [60, 90], stick: [40, 70], size: [50, 90] },
 ];
 
 // ---------- 小さな道具 ----------
@@ -689,10 +689,10 @@ function cpuPreflop(p) {
     const range = personalRange(pos, P.part);
     const inRange = range && range.has(h);
     const openTo = BB * (1.5 + sizeMul);             // 2.5〜3.5BB
-    // リンプ（最低額だけで参加）は、実戦モードの「ついてくる人」だけ（練習モードは採点のため全員しない）
-    const canLimp = T.mode === 'real' && p.type === 'ついてくる';
+    // リンプ（最低額だけで参加）は「ついてくる人」だけ。12/16 から練習モードでもする（コーリングステーションらしさを優先）
+    const canLimp = p.type === 'ついてくる';
     if (inRange) {
-      if (!canLimp || Math.random() < 0.5 + P.agg / 200) return { kind: 'raise', to: legalRaiseTo(p, openTo) };
+      if (!canLimp || Math.random() < P.agg / 250) return { kind: 'raise', to: legalRaiseTo(p, openTo) };
       return { kind: 'call' };
     }
     if (Math.random() < P.bluff / 400 && pct < 0.6) return { kind: 'raise', to: legalRaiseTo(p, openTo) };
@@ -746,8 +746,8 @@ function tableProbs(p, pos, h, actions) {
   let R = np * share, C = np * (1 - share);
   // ブラフの多さ：表の外の手で、たまにレイズ
   R += Math.max(0, P.bluff - NEUTRAL.bluff) / 400 * (1 - np) * (pct < 0.7 ? 1 : 0);
-  // リンプは実戦モードの「ついてくる人」だけ
-  if (!facing && T.mode === 'real' && p.type === 'ついてくる') { const lim = R * (1 - (0.5 + P.agg / 200)); R -= lim; C += lim; }
+  // リンプは「ついてくる人」だけ（12/16 から練習モードでも）。強気さ 10〜40 なら、最初に参加する手の 4〜16% だけをレイズ、残りはリンプ
+  if (!facing && p.type === 'ついてくる') { const lim = R * (1 - P.agg / 250); R -= lim; C += lim; }
   R = clamp(R, 0, 1); C = clamp(C, 0, 1 - R);
   return { r: R, c: C, facing };
 }

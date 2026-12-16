@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261217001654';
+const APP_VERSION = '20261217002902';
 // iPhone のホーム画面アプリは古い版を覚えていることがあるので、開いたときに新しい版があれば読み直す
 (async () => {
   try {
@@ -1053,6 +1053,7 @@ function gradePreflop(kind) {
   if (G.mode !== 'practice') return;
   const me = G.players[ME], pos = posOf(ME), h = handClass(me.cards[0], me.cards[1]);
   const first = !G.humanActedPre; G.humanActedPre = true;
+  G.scoreFor = (G.scoreFor || 0) + 1;   // 前の行動の計算が終わっても、この採点を上書きしない
   const tag = '<span class="tag">プリフロップ</span>';
   const rec = (spot, mark, fr) => {
     if (!G.hist) return;
@@ -1060,7 +1061,7 @@ function gradePreflop(kind) {
     (G.hist.grades = G.hist.grades || []).push(g);
     if (!G.hist.grade || (!G.hist.grade.mark && mark)) G.hist.grade = g;
   };
-  const show = (html) => first ? setScore(html) : setScore(html, G.scoreSub);
+  const show = (html) => setScore(html, '');   // 採点は最新の行動の分だけを出す（12/17）
   const none = (why) => { rec('none', null); return show(`${tag}<span class="none">採点なし（${why}）</span>`); };
   const { H, spot, key } = findSpot(pos);
   const scene = H.ja ? `（${H.ja} のあと）` : '';
@@ -1188,8 +1189,9 @@ function gradeBySim(kind, to) {
   const h = G.hist; if (!h) return;
   const snap = snapshotForEval(kind, to), street = G.street, handNo = G.handNo, label = kindName(kind);
   h.evalRunning = (h.evalRunning || 0) + 1;
+  const token = G.scoreFor = (G.scoreFor || 0) + 1;   // あとから終わった計算が、新しい採点を上書きしないように
   const tag = `<span class="tag">${STREET_JA[street]}・目安</span>`;
-  const line = (html) => { if (G.handNo !== handNo) return; if (G.scoreMain) setScore(undefined, html); else setScore(html, ''); };
+  const line = (html) => { if (G.handNo !== handNo || G.scoreFor !== token) return; setScore(html, ''); };   // 最新の行動の分だけ（前の採点は消す）
   line(`${tag}<span class="none">この行動（${label}）を計算中…</span>`);
   evaluateDecision(snap, SIM_N, (res) => {
     const best = res.reduce((a, b) => b.ev > a.ev ? b : a);
@@ -1224,7 +1226,7 @@ function humanAct(kind, to) {
 // =========================================================
 // 席の位置（自分から時計回り、%）。自分は左下、真ん中の下は自分の手札の場所
 const SEAT_XY = [[19, 88], [12, 43], [12, 19], [50, 8], [88, 19], [88, 43]];
-const BET_XY  = [[35, 76], [28, 36], [28, 23], [50, 20], [72, 23], [72, 36]];
+const BET_XY  = [[35, 76], [28, 36], [28, 23], [50, 26], [72, 23], [72, 36]];   // 上の席は手札を大きくしたので、チップを少し下げた（12/17）
 const BTN_XY  = [[31, 81], [23, 37], [23, 13], [63, 4], [77, 13], [77, 37]];
 
 function cardHTML(c, extra = '') {

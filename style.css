@@ -196,3 +196,123 @@ header{display:flex;align-items:center;justify-content:space-between;padding:8px
 #game #raiseChoices{flex-wrap:nowrap;gap:4px}
 #game #raiseChoices button{flex:1 1 0;min-width:0;padding:6px 1px;font-size:13px;white-space:nowrap;letter-spacing:-.02em}
 #game #raiseChoices button small{font-size:10px}
+
+/* =========================================================
+   本格カジノ風（12/17）：フェルトの質感・木と革の縁・金の差し色・卓の中央を照らすライト
+   ========================================================= */
+:root{
+  --gold:#d8b25a; --gold2:#f3dc9a; --gold3:#8a6a2a;
+  --felt:#1f6b45; --feltDark:#0b3322;
+  --bg:#0b0907;
+}
+html,body{background:#0b0907}
+body{background:
+  radial-gradient(120% 70% at 50% 35%, #2a1f16 0%, #120d09 55%, #070504 100%) fixed}
+.screen{background:transparent}
+
+/* ヘッダー：金の細い線で区切る */
+#game header{border-bottom:1px solid rgba(216,178,90,.18);
+  background:linear-gradient(#17110c,rgba(23,17,12,0))}
+#modeLabel{color:var(--gold2);letter-spacing:.12em;font-weight:600}
+.pill{border-color:rgba(216,178,90,.45);color:var(--gold2)}
+.pill.on{background:rgba(216,178,90,.18)}
+
+/* 卓：木の縁 → 黒い革のレール → 金の線 → フェルト（真ん中ほど明るい）。細かい布目を重ねる */
+.felt{border:none;border-radius:999px;
+  background:
+    radial-gradient(60% 45% at 50% 48%, rgba(255,255,230,.16), rgba(255,255,230,0) 70%),
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .35 0'/></filter><rect width='120' height='120' filter='url(%23n)'/></svg>"),
+    radial-gradient(80% 70% at 50% 50%, #2a8a5a 0%, var(--felt) 45%, var(--feltDark) 100%);
+  box-shadow:
+    0 0 0 2px #b38a3e,                 /* 金の線 */
+    0 0 0 11px #1a1410,                /* 革のレール */
+    0 0 0 12px #3b2d22,
+    0 0 0 20px #5a2f17,                /* 木の縁 */
+    0 0 0 21px #2a1409,
+    inset 0 0 40px rgba(0,0,0,.55),    /* フェルトの縁の影 */
+    0 18px 40px rgba(0,0,0,.8);
+  left:6%;right:6%;top:9%;bottom:6%}
+/* 革のレールのつや（上側にうっすら光） */
+.felt::before{content:"";position:absolute;inset:-20px;border-radius:999px;pointer-events:none;
+  background:linear-gradient(180deg,rgba(255,240,210,.12),rgba(255,240,210,0) 35%);
+  -webkit-mask:radial-gradient(closest-side,transparent calc(100% - 20px),#000 calc(100% - 19px));
+          mask:radial-gradient(closest-side,transparent calc(100% - 20px),#000 calc(100% - 19px))}
+/* 卓の中央の文字（オリジナルのロゴ代わり） */
+.felt::after{content:"TEXAS HOLD'EM";position:absolute;left:50%;top:31%;transform:translateX(-50%);
+  font:600 11px/1 Georgia,"Times New Roman",serif;letter-spacing:.35em;color:rgba(243,220,154,.28);white-space:nowrap}
+
+/* 席：黒い革の丸に金の縁 */
+.seat{background:radial-gradient(circle at 35% 30%,#3a2c22,#15100c 70%);
+  border:2px solid #7a5a2a;box-shadow:0 4px 10px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,230,180,.15)}
+.seat .pos{color:var(--gold2);letter-spacing:.05em}
+.seat .stk{font-variant-numeric:tabular-nums}
+.seat.me{border-color:var(--gold)}
+.seat.turn{border-color:var(--gold2);box-shadow:0 0 0 3px rgba(243,220,154,.25),0 0 22px rgba(243,220,154,.7)}
+.seat .bubble{background:#1a1410;border-color:#7a5a2a;color:var(--gold2)}
+
+/* カード：象牙色の紙に薄い枠と影。裏は深い赤に金の縁取り */
+.card{background:linear-gradient(160deg,#fffdf6,#f1e9d6);border:1px solid rgba(0,0,0,.18);
+  box-shadow:0 2px 4px rgba(0,0,0,.45);font-family:Georgia,"Times New Roman",serif}
+.card.back{background:
+    repeating-linear-gradient(45deg,rgba(216,178,90,.25) 0 2px,transparent 2px 7px),
+    repeating-linear-gradient(-45deg,rgba(216,178,90,.25) 0 2px,transparent 2px 7px),
+    linear-gradient(160deg,#7c1d1d,#4a0f12);
+  border:2px solid #f6ecd4;box-shadow:inset 0 0 0 2px #b38a3e,0 2px 4px rgba(0,0,0,.5)}
+#table #board .card.empty{border:1.5px dashed rgba(243,220,154,.28);background:rgba(0,0,0,.08)}
+
+/* ポット：黒地に金の縁 */
+.potBox{background:linear-gradient(#1c1510,#0e0a07);border:1px solid #8a6a2a;
+  box-shadow:0 4px 12px rgba(0,0,0,.5)}
+.potBox small{color:#c9b58a;letter-spacing:.1em}
+.potBox b{color:var(--gold2);font-family:Georgia,"Times New Roman",serif}
+.betchip b{background:rgba(10,7,5,.75);border:1px solid rgba(216,178,90,.35);color:var(--gold2)}
+.dealer{background:radial-gradient(circle at 35% 30%,#fffdf0,#e2d6b4);border:1px solid #8a6a2a;box-shadow:0 2px 4px rgba(0,0,0,.5)}
+
+/* チップ：縁の白い模様をはっきり、少し立体的に */
+.chip{box-shadow:0 1px 0 rgba(0,0,0,.6),inset 0 0 0 2px rgba(0,0,0,.15)}
+
+/* 採点の欄 */
+#score{background:linear-gradient(#1a140f,#120d0a);border:1px solid rgba(216,178,90,.2)}
+#score .tag{border-color:rgba(216,178,90,.4);color:#c9b58a}
+
+/* 操作ボタン：ぷっくりした立体感。レイズは深い赤に金の文字 */
+.act{border-radius:12px;box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 3px 0 rgba(0,0,0,.55);letter-spacing:.05em}
+.act:active{transform:translateY(2px);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 1px 0 rgba(0,0,0,.55)}
+.act.fold{background:linear-gradient(#5d5850,#3a3631)}
+.act.call{background:linear-gradient(#2f6b8f,#1b4560)}
+.act.raise{background:linear-gradient(#a8322a,#6e1a15);color:var(--gold2)}
+#raisePanel{background:linear-gradient(#1a140f,#120d0a);border:1px solid rgba(216,178,90,.2)}
+#raiseChoices button{background:linear-gradient(#2c231b,#1d1712);border:1px solid rgba(216,178,90,.25)}
+#raiseChoices button.sel{background:linear-gradient(#a8322a,#6e1a15);color:var(--gold2);border-color:var(--gold)}
+.sliderRow button{background:linear-gradient(#2c231b,#1d1712);border:1px solid rgba(216,178,90,.25)}
+input[type=range]{accent-color:#b38a3e}
+
+/* モード選択の画面 */
+#start h1{font-family:Georgia,"Times New Roman",serif;color:var(--gold2);text-shadow:0 2px 12px rgba(216,178,90,.35)}
+.big{background:linear-gradient(#1f1812,#140f0b);border:1px solid rgba(216,178,90,.3);box-shadow:0 4px 12px rgba(0,0,0,.5)}
+#game #score:empty{border-color:transparent;background:transparent}
+.felt::after{content:none}
+
+/* 相手の手札を大きく（12/17）：席の丸の下半分に重ねて、扇のように少し開く。
+   席の名前と持ち点は丸の上の方へ寄せる */
+.seat{justify-content:flex-start;padding-top:12px}
+.seat.me{justify-content:center;padding-top:0}
+.seat .mini{bottom:-26px;gap:0;z-index:3}
+.seat .mini .card{width:36px;height:50px;font-size:17px;border-radius:5px}
+.seat .mini .card .s{font-size:17px}
+.seat .mini .card:nth-child(1){transform:rotate(-7deg) translateX(4px)}
+.seat .mini .card:nth-child(2){transform:rotate(7deg) translateX(-4px) translateY(1px)}
+.seat .typ{position:absolute;top:-30px;right:-6px;background:#1a1410;border:1px solid #7a5a2a;border-radius:6px;padding:0 4px;color:#c9b58a}
+.seat.me .typ{position:static;border:none;background:none;padding:0}
+#table #board{top:64.5%}
+
+/* 下の欄を詰めて卓を広く（12/17）：採点は最新の1つだけなので欄を小さくする。
+   レイズの欄を開いている間は採点を隠し、その場所をレイズの欄に使う。
+   自分の番でないときは、予約ボタンを操作ボタンの場所に出す */
+#bottom{flex:0 0 170px}
+#bottom:has(#raisePanel:not(.hidden)) #score{display:none}
+#game #bReserve:not(.hidden) ~ #mainBtns{display:none}
+#game .reserve{height:58px;margin-bottom:0;font-size:15px}
+#game #score{padding:5px 10px}
+#game #score .srow{flex-wrap:wrap;row-gap:2px;column-gap:8px;line-height:1.35}
+#game #score small{font-size:11px;color:var(--muted)}

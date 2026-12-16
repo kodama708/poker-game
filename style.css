@@ -393,3 +393,15 @@ input[type=range]{accent-color:#b38a3e}
 .endGrid small{display:block;font-size:10px;color:var(--muted)}
 .endGrid b{font-size:17px;color:var(--text)}
 .endBtns{display:flex;gap:8px}
+/* 終了画面の振り返り・トーナメントの成績（12/17） */
+#endReview{text-align:left;margin:-4px 0 14px}
+#endReview h4{margin:0 0 6px;font-size:13px;color:var(--gold2);letter-spacing:.1em;text-align:center}
+.endMarks{display:flex;justify-content:center;gap:16px;font:700 20px/1 Georgia,serif;margin-bottom:8px}
+.endMarks .good{color:#7fd18b} .endMarks .ok{color:var(--gold)} .endMarks .bad{color:#ef6b5b}
+.endBadTitle{margin:6px 0 4px;font-size:12px;color:#c9b58a}
+.endBad{margin:0;padding-left:18px;font-size:12px;line-height:1.5;color:var(--text)}
+.placebars{display:flex;gap:8px;align-items:flex-end;height:110px;background:var(--panel);border-radius:10px;padding:10px 10px 6px;margin-top:8px}
+.placebars div{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:2px}
+.placebars i{display:block;width:70%;min-height:2px;background:linear-gradient(var(--gold2),var(--gold3));border-radius:4px 4px 0 0}
+.placebars b{font-size:12px}
+.placebars small{font-size:11px;color:var(--muted)}

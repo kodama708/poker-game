@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261217012023';
+const APP_VERSION = '20261217012316';
 // iPhone のホーム画面アプリは古い版を覚えていることがあるので、開いたときに新しい版があれば読み直す
 (async () => {
   try {
@@ -288,7 +288,7 @@ function startGame(mode) {
   G.token++; G.mode = mode; G.showType = false; updateTypeBtn(); G.handNo = 0;
   G.players = Array.from({ length: NSEAT }, (_, i) => newPlayer(i));
   G.button = rndInt(0, NSEAT - 1);
-  G.tourId = mode === 'real' ? Date.now().toString(36) : null; G.maxStack = START_STACK; G.tourOver = false;
+  G.tourId = mode === 'real' ? Date.now().toString(36) : null; G.maxStack = START_STACK; G.tourOver = false; G.tourHists = [];
   $('endBox').classList.add('hidden');
   $('start').classList.add('hidden'); $('game').classList.remove('hidden');
   startHand(true);
@@ -323,7 +323,7 @@ function startHand(first) {
   G.toAct = next(bbI);
   // ハンド履歴（自分の分析用）
   const me = G.players[ME];
-  G.hist = {
+  G.hist = G.curHist = {
     v: 1, id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), t: new Date().toISOString(),
     mode: G.mode, handNo: G.handNo, blinds: [SB, BB],
     tour: G.mode === 'real' ? { id: G.tourId, level: G.level, players: activeCount() } : undefined,
@@ -336,6 +336,7 @@ function startHand(first) {
     ],
     board: [], result: null, grade: null,
   };
+  if (G.mode === 'real') (G.tourHists = G.tourHists || []).push(G.hist);
   G.scoreMain = ''; setScore('', ''); $('msg').textContent = '';
   hideControls();                                   // 自分の番が来るまでボタンは押せない
   render();
@@ -536,8 +537,29 @@ function showTourEnd() {
   const t = G.tourOver; if (!t) return;
   $('endTitle').textContent = t.place === 1 ? '優勝！' : `${t.of}人中 ${t.place}位`;
   $('endBody').innerHTML = `<div><small>ハンド数</small><b>${t.hands}</b></div><div><small>最高の持ち点</small><b>${t.maxStack.toLocaleString()}</b></div><div><small>最後のレベル</small><b>Lv${t.level}</b></div>`;
+  $('endReview').innerHTML = tourReviewHTML();
   $('endBox').classList.remove('hidden');
 }
+// 判断の振り返り：このトーナメントの採点をまとめる（表の採点＋計算の目安）
+function tourReviewHTML() {
+  const cnt = { '◎': 0, '○': 0, '✕': 0 }, bad = []; let running = 0;
+  for (const h of (G.tourHists || [])) {
+    running += h.evalRunning || 0;
+    for (const g of (h.grades || [])) {
+      if (!g || !g.mark) continue; cnt[g.mark]++;
+      const cards = h.hero.cards.map(c => (c[0] === 'T' ? '10' : c[0]) + ({ s: '♠', h: '♥', d: '♦', c: '♣' })[c[1]]).join(' ');
+      if (g.spot === 'sim' && g.loss > 0) bad.push({ loss: g.loss, txt: `ハンド${h.handNo}（${cards}）${STREET_JA[g.street]}の${g.label || kindLabel(g.kind)}：一番いい行動より ${g.loss}BB 損` });
+      else if (g.spot !== 'sim' && g.mark === '✕') bad.push({ loss: 2.5, txt: `ハンド${h.handNo}（${g.hand}、${g.pos}）プリフロップの${kindLabel(g.kind)}：${g.why ? '表では' + g.why : '表とちがう'}` });
+    }
+  }
+  const tot = cnt['◎'] + cnt['○'] + cnt['✕'];
+  if (!tot) return '<p class="status">採点できた行動はありませんでした</p>';
+  bad.sort((a, b) => b.loss - a.loss);
+  return `<h4>判断の振り返り</h4><div class="endMarks"><span class="good">◎ ${cnt['◎']}</span><span class="ok">○ ${cnt['○']}</span><span class="bad">✕ ${cnt['✕']}</span></div>` +
+    (bad.length ? `<p class="endBadTitle">見直したい判断</p><ol class="endBad">${bad.slice(0, 3).map(b => `<li>${b.txt}</li>`).join('')}</ol>` : '<p class="status">大きな損はありませんでした</p>') +
+    (running ? '<p class="status">計算中の判断があります（あとで分析画面に入ります）</p>' : '');
+}
+function kindLabel(k) { return k === 'fold' ? 'フォールド' : k === 'call' ? 'コール' : 'レイズ'; }
 function updateModeLabel() {
   if (G.mode !== 'real') { $('modeLabel').textContent = '練習モード'; return; }
   const left = HANDS_PER_LEVEL - ((G.handNo - 1) % HANDS_PER_LEVEL);
@@ -646,7 +668,7 @@ function analyze(hands) {
       if (h.result.heroWent === 'showdown') { S.wtsd++; if (h.result.winners.some(w => w.seat === h.hero.seat)) S.wsd++; }
     }
     for (const a of h.actions) if (a.seat === h.hero.seat && a.st >= 1) { if (a.act === 'bet' || a.act === 'raise') S.aggr++; else if (a.act === 'call') S.calls++; }
-    S.net += h.result.heroNet;
+    S.net += h.result.heroNet / ((h.blinds && h.blinds[1]) || 100);   // BB 単位（トーナメントはハンドごとに BB がちがう）
     for (const g of (h.grades || (h.grade ? [h.grade] : []))) {
       if (!g || !g.mark) continue;
       if (g.spot === 'sim') { S.simGraded++; S.simMarks[g.mark]++; continue; }
@@ -670,6 +692,23 @@ async function showStats() {
   $('statsNote').textContent = note;
 }
 
+// トーナメントの成績（12/17）
+function tourStatsHTML(hands) {
+  const ends = hands.filter(h => h.tourEnd).map(h => h.tourEnd);
+  if (!ends.length) return '';
+  const n = ends.length, avg = ends.reduce((a, t) => a + t.place, 0) / n, wins = ends.filter(t => t.place === 1).length;
+  const per = [1, 2, 3, 4, 5, 6].map(k => ends.filter(t => t.place === k).length), mx = Math.max(...per, 1);
+  const hs = ends.map(t => t.hands).sort((a, b) => a - b);
+  return `<h3>トーナメントの成績</h3>
+    <div class="sgrid">
+      <div class="scard"><small>回数</small><b>${n}</b></div>
+      <div class="scard"><small>平均の順位</small><b>${avg.toFixed(2)}位</b><small>6人なので、ふつうは 3.5位</small></div>
+      <div class="scard"><small>1位の割合</small><b>${pcTxt(wins, n)}</b><small>ふつうは 17%</small></div>
+      <div class="scard"><small>終わるまでのハンド数</small><b>${hs[hs.length >> 1]}</b><small>中央の値</small></div>
+      <div class="scard"><small>最高の持ち点</small><b>${Math.max(...ends.map(t => t.maxStack)).toLocaleString()}</b><small>最初は 10,000</small></div>
+    </div>
+    <div class="placebars">${per.map((c, k) => `<div><i style="height:${Math.round(c / mx * 100)}%"></i><b>${c}</b><small>${k + 1}位</small></div>`).join('')}</div>`;
+}
 function renderStats() {
   const f = G.statsFilter || 'all';
   document.querySelectorAll('[data-sf]').forEach(b => b.classList.toggle('on', b.dataset.sf === f));
@@ -681,13 +720,13 @@ function renderStats() {
   const loose = vp >= 25, aggr = ratio >= 0.6;
   const type = loose ? (aggr ? '荒らす' : 'ついてくる') : (aggr ? '堅実' : '慎重');
   const af = S.calls ? (S.aggr / S.calls).toFixed(1) : (S.aggr ? '∞' : '—');
-  const bb100 = (S.net / BB / S.n * 100).toFixed(1);
+  const bb100 = (S.net / S.n * 100).toFixed(1);
   const x = clamp(clamp(vp, 0, 60) / 60 * 100, 5, 95), y = clamp((1 - clamp(ratio, 0, 1)) * 100, 8, 88);
   const misses = Object.entries(S.misses).sort((a, b) => b[1] - a[1]).slice(0, 5);
-  $('statsBody').innerHTML = `
+  $('statsBody').innerHTML = tourStatsHTML(hands) + `
     <div class="sgrid">
       <div class="scard"><small>ハンド数</small><b>${S.n}</b></div>
-      <div class="scard"><small>収支</small><b class="${S.net >= 0 ? 'plus' : 'minus'}">${S.net >= 0 ? '+' : ''}${fmtBB(S.net)}BB</b><small>100ハンドあたり ${bb100}BB</small></div>
+      <div class="scard"><small>収支</small><b class="${S.net >= 0 ? 'plus' : 'minus'}">${S.net >= 0 ? '+' : ''}${(Math.round(S.net * 10) / 10)}BB</b><small>100ハンドあたり ${bb100}BB</small></div>
       <div class="scard"><small>参加率（VPIP）</small><b>${pcTxt(S.vpip, S.n)}</b></div>
       <div class="scard"><small>レイズ率（PFR）</small><b>${pcTxt(S.pfr, S.n)}</b></div>
       <div class="scard"><small>3ベット率</small><b>${pcTxt(S.did3, S.opp3)}</b><small>機会 ${S.opp3}回</small></div>
@@ -702,7 +741,7 @@ function renderStats() {
       <span class="ax axx">← タイト　参加率　ルース →</span><span class="ax axy">↑ 強気</span>
     </div>
     <p class="status">横は参加率（0〜60%）、縦は「参加したときにレイズで入った割合」。境目（参加率25%・レイズの割合60%）は仮の数字です。</p>
-    <h3>採点（練習モード）</h3>
+    <h3>採点（表と比べて）</h3>
     ${S.graded ? `<div class="sgrid three">
       <div class="scard"><small>◎</small><b class="plus">${S.marks['◎']}</b><small>${pcTxt(S.marks['◎'], S.graded)}</small></div>
       <div class="scard"><small>○</small><b>${S.marks['○']}</b><small>${pcTxt(S.marks['○'], S.graded)}</small></div>
@@ -1127,6 +1166,7 @@ function evaluateDecision(snap, n, done, chunk = 25) {
 // 採点（練習モード・自分が最初に参加する場面だけ）
 // =========================================================
 function setScore(main, sub) {
+  if (G.mode === 'real') { G.scoreMain = ''; $('score').innerHTML = ''; return; }   // トーナメント中は採点を出さない
   if (main !== undefined) G.scoreMain = main;
   G.scoreSub = sub || '';
   $('score').innerHTML = G.scoreMain ? `<div class="srow">${G.scoreMain}</div>` + (G.scoreSub ? `<div class="ssub">${G.scoreSub}</div>` : '') : '';
@@ -1165,9 +1205,33 @@ function findSpot(pos) {
   return { H, spot: null };
 }
 
-function gradePreflop(kind) {
-  if (G.mode !== 'practice') return;
+// 持ち点が少ないとき（25BB 未満）の採点：プッシュ・オア・フォールドの表と比べる（トーナメント、12/17）
+function gradePushFold(kind, to) {
   const me = G.players[ME], pos = posOf(ME), h = handClass(me.cards[0], me.cards[1]);
+  const n = activeCount(), eff = effStackBB(me), allInTo = me.stack + me.bet;
+  const shove = kind === 'raise' && (to || 0) >= allInTo;
+  const rec = (mark, spot, why) => { if (!G.hist) return; const g = { spot: 'pushfold', mark, kind, hand: h, pos, eff: Math.round(eff * 10) / 10, scene: spot, why };
+    (G.hist.grades = G.hist.grades || []).push(g); if (!G.hist.grade || (!G.hist.grade.mark && mark)) G.hist.grade = g; };
+  const H = preflopHistory(); 
+  if (G.currentBet <= BB) {
+    if (H.limp) return rec(null, 'limp', 'リンプが入った場面は対象外');
+    if (pos === 'BB') return rec(null, 'bb', 'BB は対象外');
+    const push = pfLookup(n, eff, pos, h); if (push === null) return rec(null, 'none', '表がない');
+    if (push) return rec(shove ? '◎' : kind === 'raise' ? '○' : '✕', `${pos} 最初に参加 ${Math.round(eff)}BB`, 'オールインする手');
+    return rec(kind === 'fold' ? '◎' : '✕', `${pos} 最初に参加 ${Math.round(eff)}BB`, '降りる手');
+  }
+  const acts = actionsOf(G).filter(a => a.st === 0 && a.act === 'raise'), last = acts[acts.length - 1];
+  if (!last) return rec(null, 'none', '表がない');
+  const raiser = G.players[last.seat], S = Math.min(allInTo, raiser.stack + raiser.bet) / BB, key = `${posOf(last.seat)}>${pos}`;
+  let ok = pfLookup(n, S, key, h); if (ok === null) ok = pfLookup(2, S, 'SB>BB', h);
+  const scene = `${posOf(last.seat)} のオールイン（レイズ）を受けた ${Math.round(S)}BB`;
+  if (ok) return rec(kind === 'fold' ? '✕' : (raiser.allIn || shove || kind === 'call') ? (raiser.allIn || shove ? '◎' : '○') : '○', scene, 'コールする手');
+  return rec(kind === 'fold' ? '◎' : '✕', scene, '降りる手');
+}
+
+function gradePreflop(kind, to) {
+  const me = G.players[ME], pos = posOf(ME), h = handClass(me.cards[0], me.cards[1]);
+  if (G.mode === 'real' && PF && effStackBB(me) < SHORT_BB) return gradePushFold(kind, to);
   const first = !G.humanActedPre; G.humanActedPre = true;
   G.scoreFor = (G.scoreFor || 0) + 1;   // 前の行動の計算が終わっても、この採点を上書きしない
   const tag = '<span class="tag">プリフロップ</span>';
@@ -1315,7 +1379,7 @@ function gradeBySim(kind, to) {
     if (mine) {
       const loss = Math.max(0, (best.ev - mine.ev) / BB);
       const [m, c] = loss <= SIM_OK ? ['◎', 'good'] : loss <= SIM_BAD ? ['○', 'ok'] : ['✕', 'bad'];
-      (h.grades = h.grades || []).push({ spot: 'sim', street, mark: m, kind, loss: Math.round(loss * 10) / 10,
+      (h.grades = h.grades || []).push({ spot: 'sim', street, mark: m, kind, label, loss: Math.round(loss * 10) / 10,
         evs: res.map(o => ({ a: o.label, ev: Math.round(o.ev / BB * 10) / 10 })) });
       const list = res.map(o => `${o.label} ${o.ev >= 0 ? '+' : ''}${fmtBB(o.ev)}`).join('・');
       line(`${tag}<span class="mark ${c}">${m}</span><span>${label}：一番いい行動との差 ${loss.toFixed(1)}BB<br><small>${list}（BB、このアプリの相手に対して）</small></span>`);
@@ -1329,10 +1393,9 @@ function humanAct(kind, to) {
   if (G.handOver) return;
   const me = G.players[ME];
   if (G.players[G.toAct] !== me) return;
-  if (G.mode === 'practice') {
-    if (G.street === 0) gradePreflop(kind);
-    else gradeBySim(kind, to);
-  }
+  // 練習モードはその場で採点を出す。トーナメントは画面に出さずに裏で採点し、終了画面でまとめて見せる（12/17）
+  if (G.street === 0) gradePreflop(kind, to);
+  else gradeBySim(kind, to);
   hideControls();
   doAction(me, kind, to);
 }

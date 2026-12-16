@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261217004906';
+const APP_VERSION = '20261217011539';
 // iPhone のホーム画面アプリは古い版を覚えていることがあるので、開いたときに新しい版があれば読み直す
 (async () => {
   try {
@@ -14,7 +14,12 @@ const APP_VERSION = '20261217004906';
    ========================================================= */
 
 // ---------- 基本設定 ----------
-const SB = 50, BB = 100, START_STACK = 10000, NSEAT = 6;
+let SB = 50, BB = 100;                       // トーナメントではレベルごとに変わる（12/17）
+const START_STACK = 10000, NSEAT = 6;
+// トーナメント（実戦モード）のブラインド：10ハンドごとに約1.5倍（12/17 決定）
+const LEVELS = [[50, 100], [75, 150], [100, 200], [150, 300], [200, 400], [300, 600], [400, 800], [600, 1200],
+  [800, 1600], [1000, 2000], [1500, 3000], [2000, 4000], [3000, 6000], [4000, 8000], [6000, 12000]];
+const HANDS_PER_LEVEL = 10;
 const CPU_DELAY = 650;
 const RANKS = '23456789TJQKA';          // index+2 = 数値
 const SUITS = ['♠', '♥', '♦', '♣'];
@@ -245,7 +250,15 @@ function assignType(p) {
 }
 // T：コンピューターの判断が読む卓。ふだんは G、シミュレーション（採点の目安）の間だけ仮の卓に差し替える
 let T = G;
-function posOf(i) { return POS_NAMES[(i - T.button + NSEAT) % NSEAT]; }
+// 席の名前。抜けた人（out）を飛ばして、残りの人数に合わせて付ける（12/17）
+const POS_BY_N = { 6: ['SB', 'BB', 'UTG', 'HJ', 'CO', 'BTN'], 5: ['SB', 'BB', 'HJ', 'CO', 'BTN'], 4: ['SB', 'BB', 'CO', 'BTN'], 3: ['SB', 'BB', 'BTN'], 2: ['BB', 'SB'] };
+function posOf(i) {
+  const ps = T.players; if (!ps[i] || ps[i].out) return '';
+  const act = []; for (let k = 1; k <= NSEAT; k++) { const j = (T.button + k) % NSEAT; if (!ps[j].out) act.push(j); }
+  const names = POS_BY_N[act.length]; return names ? names[act.indexOf(i)] : POS_NAMES[(i - T.button + NSEAT) % NSEAT];
+}
+function nextActive(i) { for (let k = 1; k <= NSEAT; k++) { const j = (i + k) % NSEAT; if (!G.players[j].out) return j; } return i; }
+function activeCount() { return G.players.filter(p => !p.out).length; }
 function next(i) { return (i + 1) % NSEAT; }
 function inHand() { return T.players.filter(p => !p.folded); }
 function canAct(p) { return !p.folded && !p.allIn; }
@@ -261,19 +274,21 @@ function startGame(mode) {
   G.token++; G.mode = mode; G.showType = false; updateTypeBtn(); G.handNo = 0;
   G.players = Array.from({ length: NSEAT }, (_, i) => newPlayer(i));
   G.button = rndInt(0, NSEAT - 1);
+  G.tourId = mode === 'real' ? Date.now().toString(36) : null; G.maxStack = START_STACK; G.tourOver = false;
+  $('endBox').classList.add('hidden');
   $('start').classList.add('hidden'); $('game').classList.remove('hidden');
-  $('modeLabel').textContent = mode === 'practice' ? '練習モード' : '実戦モード';
   startHand(true);
 }
 
 function startHand(first) {
-  if (!first) G.button = next(G.button);
+  if (!first) G.button = nextActive(G.button);
   G.handNo++;
-  // 補充
-  for (const p of G.players) {
-    if (G.mode === 'practice') { if (p.stack < START_STACK) p.stack = START_STACK; }
-    else if (!p.human && p.stack <= 0) { p.stack = START_STACK; assignType(p); p.note = '補充して戻ってきた'; }
-  }
+  // ブラインド：練習モードは 50/100 のまま。トーナメントは 10 ハンドごとに上がる
+  if (G.mode === 'real') { const lv = Math.min(Math.floor((G.handNo - 1) / HANDS_PER_LEVEL), LEVELS.length - 1); [SB, BB] = LEVELS[lv]; G.level = lv + 1; }
+  else { SB = 50; BB = 100; G.level = 0; }
+  updateModeLabel();
+  // 補充（練習モードだけ）
+  if (G.mode === 'practice') for (const p of G.players) if (p.stack < START_STACK) p.stack = START_STACK;
   ANIM = {};
   G.deck = newDeck(); G.board = []; G.street = 0; G.handOver = false;
   G.potOpened = false; G.humanActedPre = false; G.preActs = [];
@@ -281,11 +296,13 @@ function startHand(first) {
   for (const p of G.players) {
     Object.assign(p, { bet: 0, total: 0, folded: false, allIn: false, acted: false, cards: [], last: p.note || '', win: 0, showCards: false });
     p.note = '';
-    if (p.stack <= 0) { p.folded = true; p.last = '休み'; }
+    if (p.out) { p.folded = true; p.last = ''; }
+    else if (p.stack <= 0) { p.folded = true; p.last = '休み'; }
   }
   for (const p of G.players) if (!p.folded) p.cards = [G.deck.pop(), G.deck.pop()];
   // ブラインド
-  const sbI = next(G.button), bbI = next(sbI);
+  // 1対1では、ボタンの人が SB
+  const sbI = activeCount() === 2 ? G.button : nextActive(G.button), bbI = nextActive(sbI);
   postChips(G.players[sbI], SB);
   postChips(G.players[bbI], BB);
   G.currentBet = BB; G.minRaise = BB;
@@ -295,8 +312,9 @@ function startHand(first) {
   G.hist = {
     v: 1, id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), t: new Date().toISOString(),
     mode: G.mode, handNo: G.handNo, blinds: [SB, BB],
+    tour: G.mode === 'real' ? { id: G.tourId, level: G.level, players: activeCount() } : undefined,
     seats: G.players.map(p => ({ seat: p.id, pos: posOf(p.id), me: p.human, type: p.human ? null : p.type,
-      start: p.stack + p.total, sitOut: p.folded && !p.cards.length })),
+      start: p.stack + p.total, sitOut: p.folded && !p.cards.length, out: p.out || undefined })),
     hero: { seat: ME, pos: posOf(ME), cards: me.cards.map(cardStr), start: me.stack + me.total },
     actions: [
       { st: 0, seat: sbI, pos: posOf(sbI), act: 'sb', amt: G.players[sbI].bet },
@@ -472,16 +490,44 @@ function showdown() {
 
 function endHand(text) {
   G.handOver = true;
+  if (G.mode === 'real') tourAfterHand();
   recordHand();
   render();
   hideControls();
   $('msg').textContent = text;
   $('mainBtns').classList.add('hidden');
   $('afterBtns').classList.remove('hidden');
+  $('bRebuy').classList.add('hidden');
+  $('bNext').disabled = !!G.tourOver;
+  if (G.tourOver) later(showTourEnd, 1500);   // ポットが動くのを見せてから終了画面へ
+}
+
+// ---- トーナメント：ハンドの終わりに、持ち点がなくなった人を抜けさせ、終わりかどうかを決める（12/17）----
+function tourAfterHand() {
   const me = G.players[ME];
-  const broke = G.mode === 'real' && me.stack <= 0;
-  $('bRebuy').classList.toggle('hidden', !broke);
-  $('bNext').disabled = broke;
+  G.maxStack = Math.max(G.maxStack, me.stack);
+  const before = activeCount();
+  // 同じハンドで何人も飛んだら、ハンドの始めの持ち点が多い人を上の順位にする
+  const busted = G.players.filter(p => !p.out && p.stack <= 0).sort((a, b) => (b.stack + b.total) - (a.stack + a.total));
+  busted.forEach((p, k) => { p.out = true; p.place = before - busted.length + 1 + k; p.note = ''; });
+  const left = activeCount();
+  if (me.out || left === 1) {
+    if (!me.out) me.place = 1;
+    const champ = G.players.find(p => !p.out);
+    G.tourOver = { place: me.place, of: NSEAT, hands: G.handNo, maxStack: G.maxStack, level: G.level, champion: champ ? champ.id : null };
+    if (G.hist) G.hist.tourEnd = G.tourOver;
+  }
+}
+function showTourEnd() {
+  const t = G.tourOver; if (!t) return;
+  $('endTitle').textContent = t.place === 1 ? '優勝！' : `${t.of}人中 ${t.place}位`;
+  $('endBody').innerHTML = `<div><small>ハンド数</small><b>${t.hands}</b></div><div><small>最高の持ち点</small><b>${t.maxStack.toLocaleString()}</b></div><div><small>最後のレベル</small><b>Lv${t.level}</b></div>`;
+  $('endBox').classList.remove('hidden');
+}
+function updateModeLabel() {
+  if (G.mode !== 'real') { $('modeLabel').textContent = '練習モード'; return; }
+  const left = HANDS_PER_LEVEL - ((G.handNo - 1) % HANDS_PER_LEVEL);
+  $('modeLabel').innerHTML = `Lv${G.level} ${SB}/${BB}${G.level < LEVELS.length ? `<small> あと${left}</small>` : ''}`;
 }
 
 // =========================================================
@@ -875,7 +921,7 @@ function actProb(o, ctx, h, eqAt, mode) {
     if (ctx.cb <= BB) {
       if (pos === 'BB') { pr = pct < 0.12 ? P.agg / 100 : 0; pc = 1 - pr; }
       else {
-        const canLimp = mode === 'real' && o.type === 'ついてくる';
+        const canLimp = o.type === 'ついてくる';
         if (o.range.has(h)) { pr = canLimp ? 0.5 + P.agg / 200 : 1; pc = 1 - pr; }
         else {
           pr = pct < 0.6 ? P.bluff / 400 : 0;
@@ -960,7 +1006,7 @@ function sampleHands(snap, R) {
 function snapshotForEval(kind, to) {
   const me = G.players[ME];
   return {
-    players: G.players.map(p => ({ id: p.id, human: p.human, stack: p.stack, bet: p.bet, total: p.total, folded: p.folded, allIn: p.allIn,
+    players: G.players.map(p => ({ id: p.id, human: p.human, out: p.out, stack: p.stack, bet: p.bet, total: p.total, folded: p.folded, allIn: p.allIn,
       acted: p.acted, cards: p.cards.slice(), prm: p.prm, type: p.type })),
     posAt: G.players.map(p => posOf(p.id)), button: G.button, board: G.board.slice(), street: G.street, currentBet: G.currentBet,
     minRaise: G.minRaise, mode: G.mode, actions: G.hist ? G.hist.actions.slice() : [], chosen: { kind, to }, toCall: G.currentBet - me.bet,
@@ -1296,6 +1342,8 @@ function render() {
   G.players.forEach((p, i) => {
     const k = (i - ME + NSEAT) % NSEAT;
     const [x, y] = SEAT_XY[k];
+    // トーナメントで抜けた人は空席（順位を出す）
+    if (p.out) { html += `<div class="seat out" style="left:${x}%;top:${y}%"><div class="pos">${p.place}位</div><div class="stk">空席</div></div>`; return; }
     const cls = ['seat', p.human ? 'me' : '', p.folded ? 'folded' : '', (G.handOver && p.win > 0) ? 'winner' : '', (!G.handOver && G.toAct === i && canAct(p)) ? 'turn' : ''].join(' ');
     let mini = '';
     if (!p.human && !p.folded && p.cards.length) {
@@ -1376,5 +1424,7 @@ $('seats').addEventListener('click', (e) => {
   const r = e.target.closest('[data-sd]'); if (!r || G.street !== 4) return;
   setSdFocus(+r.dataset.sd); render();
 });
+$('endAgain').onclick = () => startGame('real');
+$('endBack').onclick = () => { $('endBox').classList.add('hidden'); $('btnBack').click(); };
 $('bNext').onclick = () => { $('afterBtns').classList.add('hidden'); $('mainBtns').classList.remove('hidden'); startHand(false); };
 $('bRebuy').onclick = () => { G.players[ME].stack = START_STACK; $('bRebuy').classList.add('hidden'); $('bNext').disabled = false; render(); };

@@ -377,3 +377,19 @@ input[type=range]{accent-color:#b38a3e}
 .sdBox.many .sdres b{font-size:12px}
 .sdBox.many .sdres small{font-size:10px}
 .sdBox.many .sdhint{display:none}
+
+/* トーナメント（12/17） */
+#modeLabel small{font-size:11px;color:#c9b58a;font-weight:400;letter-spacing:0}
+.seat.out{opacity:.45;background:radial-gradient(circle at 35% 30%,#231a14,#0d0a08 70%);border-style:dashed}
+.seat.out .stk{font-size:11px;color:var(--muted)}
+#endBox{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;
+  background:rgba(5,4,3,.72);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+.endCard{width:min(86vw,340px);padding:22px 18px 16px;border-radius:18px;text-align:center;
+  background:linear-gradient(#21180f,#120d09);border:1px solid #8a6a2a;box-shadow:0 12px 40px rgba(0,0,0,.7);animation:aPop .25s ease-out both}
+.endSub{margin:0;color:#c9b58a;font-size:13px;letter-spacing:.2em}
+#endTitle{margin:6px 0 14px;font:700 34px/1.2 Georgia,"Times New Roman",serif;color:var(--gold2);text-shadow:0 2px 14px rgba(216,178,90,.4)}
+.endGrid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:16px}
+.endGrid div{background:rgba(255,255,255,.04);border:1px solid rgba(216,178,90,.2);border-radius:10px;padding:8px 4px}
+.endGrid small{display:block;font-size:10px;color:var(--muted)}
+.endGrid b{font-size:17px;color:var(--text)}
+.endBtns{display:flex;gap:8px}

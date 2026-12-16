@@ -10,16 +10,16 @@
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="manifest" href="manifest.json">
 <title>ポーカー</title>
-<link rel="stylesheet" href="style.css?v=20261217004906">
+<link rel="stylesheet" href="style.css?v=20261217011539">
 </head>
 <body>
 
 <!-- モード選択 -->
 <section id="start" class="screen">
   <h1>ポーカー</h1>
-  <p class="sub">6人卓・キャッシュゲーム・SB 50 ／ BB 100</p>
+  <p class="sub">6人卓・練習はキャッシュゲーム、実戦はトーナメント</p>
   <button class="big" data-mode="practice">練習モード<small>毎ハンド100BBに自動補充・採点あり</small></button>
-  <button class="big" data-mode="real">実戦モード<small>自動補充なし・持ち点が尽きたら自分で補充</small></button>
+  <button class="big" data-mode="real">実戦モード（トーナメント）<small>補充なし・10ハンドごとにブラインドが上がる・最後の1人まで</small></button>
   <button id="btnStats" class="big">分析を見る<small>自分がどういうプレイヤーか</small></button>
   <p id="pendingStart" class="status"></p>
   <p id="tableStatus" class="status"></p>
@@ -59,6 +59,16 @@
     <div id="myHand" class="cards"></div>
   </div>
 
+  <!-- トーナメントの終了画面 -->
+  <div id="endBox" class="hidden">
+    <div class="endCard">
+      <p class="endSub">トーナメント終了</p>
+      <h2 id="endTitle"></h2>
+      <div id="endBody" class="endGrid"></div>
+      <div class="endBtns"><button id="endBack" class="act fold">モードに戻る</button><button id="endAgain" class="act raise">もう一度</button></div>
+    </div>
+  </div>
+
   <div id="bottom">
   <div id="score"></div>
 
@@ -90,6 +100,6 @@
   </div>
 </section>
 
-<script src="app.js?v=20261217004906"></script>
+<script src="app.js?v=20261217011539"></script>
 </body>
 </html>

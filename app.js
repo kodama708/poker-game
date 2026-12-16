@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261217021949';
+const APP_VERSION = '20261217022636';
 // iPhone のホーム画面アプリは古い版を覚えていることがあるので、開いたときに新しい版があれば読み直す
 (async () => {
   try {
@@ -632,6 +632,68 @@ function rankHTML(st) {
 }
 function updateRankBox() { const el = $('rankBox'); if (el) el.innerHTML = `<small>あなたの段級位</small>` + rankHTML(getRank()); }
 
+// ---- 実績（12/17）：GitHub のハンドの記録から計算する。もらえたら画面の上にお知らせ ----
+const ACH = [
+  ['t1', 'トーナメント', 'はじめの一歩', 'トーナメントを1回終える'],
+  ['t2', 'トーナメント', '初優勝', 'トーナメントで優勝する'],
+  ['t3', 'トーナメント', '常勝', 'トーナメントで5回優勝する'],
+  ['t4', 'トーナメント', '安定感', '3回続けて3位以内に入る'],
+  ['t5', 'トーナメント', 'チップリーダー', 'トーナメントで持ち点 30,000 に届く'],
+  ['r1', '段級位', '1級', '1級になる'], ['r2', '段級位', '初段', '初段になる'], ['r3', '段級位', '三段', '三段になる'], ['r4', '段級位', '五段', '五段になる'], ['r5', '段級位', '九段', '九段になる'],
+  ['h1', '役', '満員御礼', 'フルハウスで勝つ'], ['h2', '役', '四枚そろい', 'フォーカードで勝つ'], ['h3', '役', '奇跡の並び', 'ストレートフラッシュで勝つ'],
+  ['b1', '勝負', '大きな山', '100BB 以上のポットをとる'], ['b2', '勝負', 'ハッタリ成功', '役なしでリバーに賭けて、相手を降ろす'], ['b3', '勝負', 'それもポーカー', 'AA で負ける'],
+  ['p1', '練習', '百の◎', '◎を 100 個とる'], ['p2', '練習', '十連◎', '◎を 10 回続けてとる'], ['p3', '練習', '千ハンド', '1,000 ハンド遊ぶ'], ['p4', '練習', '五千ハンド', '5,000 ハンド遊ぶ'],
+  ['n1', '常連', 'はじめての二つ名', '常連のだれかに二つ名がつく'], ['n2', '常連', '人を見る目', '8人の二つ名を見つける'], ['n3', '常連', '全員知っている', '16 人全員の二つ名を見つける'], ['n4', '常連', '腐れ縁', '同じ人と 200 ハンド打つ'],
+];
+const LS_ACH = 'pokerAch';
+const parseCard = (t) => ({ r: RANKS.indexOf(t[0]) + 2, s: 'shdc'.indexOf(t[1]) });
+function computeAch(hands, book, rankMax) {
+  const got = {}, on = (id) => { got[id] = 1; };
+  let tours = 0, wins = 0, top3run = 0, circles = 0, circleRun = 0;
+  for (const h of hands) {
+    const me = h.hero.seat, r = h.result, bb = (h.blinds && h.blinds[1]) || 100;
+    if (h.tourEnd && h.mode === 'real') { tours++; if (h.tourEnd.place === 1) wins++; top3run = h.tourEnd.place <= 3 ? top3run + 1 : 0; if (top3run >= 3) on('t4'); if (h.tourEnd.maxStack >= 30000) on('t5'); }
+    const myWin = r.winners.find(w => w.seat === me);
+    const myHand = (r.handNames && r.handNames[me]) || (myWin && myWin.hand);
+    if (myWin && r.showdown) { if (myHand === 'フルハウス') on('h1'); if (myHand === 'フォーカード') on('h2'); if (myHand === 'ストレートフラッシュ') on('h3'); }
+    if (myWin && myWin.amt >= 100 * bb) on('b1');
+    if (r.heroWent === 'won' && h.board.length === 5) {
+      const lastAggr = h.actions.filter(a => a.st === 3 && (a.act === 'bet' || a.act === 'raise')).pop();
+      if (lastAggr && lastAggr.seat === me && eval7(h.hero.cards.concat(h.board).map(parseCard)).cat === 0) on('b2');
+    }
+    if (h.hero.cards[0][0] === 'A' && h.hero.cards[1][0] === 'A' && r.showdown && !myWin) on('b3');
+    for (const g of (h.grades || [])) { if (!g || !g.mark) continue; if (g.mark === '◎') { circles++; circleRun++; } else circleRun = 0; if (circleRun >= 10) on('p2'); }
+  }
+  if (tours >= 1) on('t1'); if (wins >= 1) on('t2'); if (wins >= 5) on('t3');
+  if (rankMax >= 9) on('r1'); if (rankMax >= 10) on('r2'); if (rankMax >= 12) on('r3'); if (rankMax >= 14) on('r4'); if (rankMax >= 18) on('r5');
+  if (circles >= 100) on('p1'); if (hands.length >= 1000) on('p3'); if (hands.length >= 5000) on('p4');
+  const nicks = Object.values(book).filter(b => b.nick).length;
+  if (nicks >= 1) on('n1'); if (nicks >= 8) on('n2'); if (nicks >= 16) on('n3');
+  if (Object.values(book).some(b => b.hands >= 200)) on('n4');
+  return got;
+}
+function rankMaxFrom(hands) { let st = { idx: 0, pts: 0 }, mx = 0; for (const h of hands) if (h.tourEnd && h.mode === 'real') { st = applyPlace(st, h.tourEnd.place).st; mx = Math.max(mx, st.idx); } return mx; }
+// hands：記録（古い順）。quiet：お知らせを出さない（アプリを開いたときの作り直し）
+function updateAch(hands, quiet) {
+  const book = getBook(), got = computeAch(hands, book, rankMaxFrom(hands));
+  let old = {}; try { old = JSON.parse(lsGet(LS_ACH) || '{}'); } catch (e) { }
+  const fresh = Object.keys(got).filter(k => !old[k]);
+  lsSet(LS_ACH, JSON.stringify(got)); updateAchBtn();
+  if (!quiet) fresh.forEach((id, k) => { const a = ACH.find(x => x[0] === id); later(() => toast(`🏅 実績「<b>${a[2]}</b>」をもらいました`), 600 + k * 2600); });
+}
+function localHands() {
+  const all = [].concat(...Object.values(getHandCache()), getPending()); const seen = new Set();
+  return all.filter(h => h && h.result && !seen.has(h.id) && seen.add(h.id)).sort((a, b) => (a.t < b.t ? -1 : 1));
+}
+function updateAchBtn() { let n = 0; try { n = Object.keys(JSON.parse(lsGet(LS_ACH) || '{}')).length; } catch (e) { } const b = $('btnAch'); if (b) b.innerHTML = `実績<small>${n} / ${ACH.length} 個</small>`; }
+function showAch() {
+  let got = {}; try { got = JSON.parse(lsGet(LS_ACH) || '{}'); } catch (e) { }
+  const groups = [...new Set(ACH.map(a => a[1]))];
+  $('achBody').innerHTML = groups.map(g => `<h3>${g}</h3><div class="achGrid">` + ACH.filter(a => a[1] === g).map(a =>
+    `<div class="ach ${got[a[0]] ? 'on' : ''}"><div class="achIcon">${got[a[0]] ? '🏅' : '🔒'}</div><b>${a[2]}</b><small>${a[3]}</small></div>`).join('') + '</div>').join('');
+  $('start').classList.add('hidden'); $('ach').classList.remove('hidden');
+}
+
 // GitHub の記録（と、まだ送っていない分）から作り直す。アプリを開いたときに呼ぶ
 async function rebuildBook() {
   try {
@@ -641,6 +703,7 @@ async function rebuildBook() {
     const book = {}; for (const h of hands) addHandToBook(book, h);
     const seen = getNickSeen(); for (const k in book) if (book[k].nick) seen[k] = 1;   // 作り直しで見つかった二つ名は、お知らせを出さない
     lsSet(LS_BOOK, JSON.stringify(book)); lsSet(LS_NICKSEEN, JSON.stringify(seen));
+    updateAch(hands, true);
   } catch (e) { }
 }
 // 1ハンド終わるごとの更新（控えに足すだけ。正本はハンドの記録）
@@ -726,6 +789,7 @@ function recordHand() {
     handNames: G.street === 4 ? Object.fromEntries(G.players.filter(p => p.res && !p.folded).map(p => [p.id, HAND_NAMES[p.res.cat]])) : undefined,
   };
   try { bookAfterHand(h); } catch (e) { }
+  later(() => { try { const hs = localHands(); if (!hs.some(x => x.id === h.id)) hs.push(h); updateAch(hs, false); } catch (e) { } }, 50);
   if (!h.evalRunning) queueHist(h);
 }
 function queueHist(h) {
@@ -1683,6 +1747,9 @@ $('btnKeyDel').onclick = () => { lsDel(LS_TOKEN); lsDel(LS_TABLE); PREFLOP = nul
 loadTable(false);
 updatePendingLabel(); sendPending().then(rebuildBook, rebuildBook);   // 送ってから、GitHub の記録で常連の集計を作り直す
 $('btnStats').onclick = showStats;
+$('btnAch').onclick = showAch;
+$('btnAchBack').onclick = () => { $('ach').classList.add('hidden'); $('start').classList.remove('hidden'); };
+updateAchBtn();
 $('btnStatsBack').onclick = () => { $('stats').classList.add('hidden'); $('start').classList.remove('hidden'); };
 document.querySelectorAll('[data-sf]').forEach(b => b.onclick = () => { G.statsFilter = b.dataset.sf; renderStats(); });
 document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => startGame(b.dataset.mode));

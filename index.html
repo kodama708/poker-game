@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="manifest" href="manifest.json">
 <title>ポーカー</title>
-<link rel="stylesheet" href="style.css?v=20261217021949">
+<link rel="stylesheet" href="style.css?v=20261217022636">
 </head>
 <body>
 
@@ -22,6 +22,7 @@
   <button class="big" data-mode="practice">練習モード<small>毎ハンド100BBに自動補充・採点あり</small></button>
   <button class="big" data-mode="real">実戦モード（トーナメント）<small>補充なし・10ハンドごとにブラインドが上がる・最後の1人まで</small></button>
   <button id="btnStats" class="big">分析を見る<small>自分がどういうプレイヤーか</small></button>
+  <button id="btnAch" class="big">実績<small></small></button>
   <p id="pendingStart" class="status"></p>
   <p id="tableStatus" class="status"></p>
   <button id="btnKey" class="ghost pill keybtn">表の鍵を設定する</button>
@@ -32,6 +33,12 @@
 </section>
 
 <!-- 分析 -->
+<!-- 実績 -->
+<section id="ach" class="screen hidden">
+  <header><button id="btnAchBack" class="ghost">‹ 戻る</button><span>実績</span><span></span></header>
+  <div id="achBody"></div>
+</section>
+
 <section id="stats" class="screen hidden">
   <header><button id="btnStatsBack" class="ghost">‹ 戻る</button><span>分析</span><span></span></header>
   <div class="sfilter">
@@ -62,7 +69,6 @@
 
   <!-- 相手のプロフィール（席を押すと出る） -->
   <div id="profBox" class="hidden"><div class="profCard"><div id="profBody"></div><button id="profClose" class="act fold">閉じる</button></div></div>
-  <div id="toast" class="hidden"></div>
 
   <!-- トーナメントの終了画面 -->
   <div id="endBox" class="hidden">
@@ -107,8 +113,9 @@
   </div>
 </section>
 
-<script src="faces.js?v=20261217021949"></script>
-<script src="roster.js?v=20261217021949"></script>
-<script src="app.js?v=20261217021949"></script>
+<div id="toast" class="hidden"></div>
+<script src="faces.js?v=20261217022636"></script>
+<script src="roster.js?v=20261217022636"></script>
+<script src="app.js?v=20261217022636"></script>
 </body>
 </html>

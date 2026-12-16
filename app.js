@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261217012834';
+const APP_VERSION = '20261217021341';
 // iPhone のホーム画面アプリは古い版を覚えていることがあるので、開いたときに新しい版があれば読み直す
 (async () => {
   try {
@@ -257,6 +257,18 @@ function newPlayer(i) {
   if (!p.human) assignType(p);
   return p;
 }
+// ---- 常連（12/17）：16 人から5人を選んで座らせる。性格の数字は人ごとに固定で、毎回少しだけ揺れる ----
+function seatRegulars() {
+  const pool = ROSTER.slice(); for (let i = pool.length - 1; i > 0; i--) { const j = rndInt(0, i); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+  let k = 0; for (const p of G.players) if (!p.human) setRegular(p, pool[k++]);
+}
+function setRegular(p, r) {
+  p.who = r.id; p.name = r.name; p.type = r.type;
+  const j = (v) => clamp(v + rnd(-4, 4), 1, 100);
+  p.prm = { part: j(r.prm.part), agg: j(r.prm.agg), bluff: j(r.prm.bluff), stick: j(r.prm.stick), size: j(r.prm.size) };
+}
+const FACE_CACHE = {};
+function faceOf(who) { const r = ROSTER.find(x => x.id === who); if (!r) return ''; return FACE_CACHE[who] || (FACE_CACHE[who] = matureSVG({ id: who, ...r.look }, 100)); }
 function assignType(p) {
   const t = TYPES[rndInt(0, TYPES.length - 1)];
   p.type = t.name;
@@ -288,6 +300,7 @@ function startGame(mode) {
   G.token++; G.mode = mode; G.showType = false; updateTypeBtn(); G.handNo = 0;
   document.body.classList.toggle('mode-real', mode === 'real');   // トーナメントは採点の欄を出さない
   G.players = Array.from({ length: NSEAT }, (_, i) => newPlayer(i));
+  seatRegulars();
   G.button = rndInt(0, NSEAT - 1);
   G.tourId = mode === 'real' ? Date.now().toString(36) : null; G.maxStack = START_STACK; G.tourOver = false; G.tourHists = [];
   $('endBox').classList.add('hidden');
@@ -328,7 +341,7 @@ function startHand(first) {
     v: 1, id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), t: new Date().toISOString(),
     mode: G.mode, handNo: G.handNo, blinds: [SB, BB],
     tour: G.mode === 'real' ? { id: G.tourId, level: G.level, players: activeCount() } : undefined,
-    seats: G.players.map(p => ({ seat: p.id, pos: posOf(p.id), me: p.human, type: p.human ? null : p.type,
+    seats: G.players.map(p => ({ seat: p.id, pos: posOf(p.id), me: p.human, type: p.human ? null : p.type, who: p.who,
       start: p.stack + p.total, sitOut: p.folded && !p.cards.length, out: p.out || undefined })),
     hero: { seat: ME, pos: posOf(ME), cards: me.cards.map(cardStr), start: me.stack + me.total },
     actions: [
@@ -574,6 +587,93 @@ const LS_PENDING = 'pokerPending', LS_HANDCACHE = 'pokerHandCache';
 const SEND_EVERY = 10;
 function getPending() { try { return JSON.parse(lsGet(LS_PENDING) || '[]'); } catch (e) { return []; } }
 function setPending(a) { lsSet(LS_PENDING, JSON.stringify(a)); updatePendingLabel(); }
+// ---- 常連ごとの記録と二つ名（12/17）----
+// 正本は poker-data（GitHub）のハンドの記録。各席に「誰が座っていたか（who）」が入っているので、そこから集計し直す。
+// この iPhone の中の集計は、すぐ表示するための控え（消えても、次に開いたときに作り直される）
+const LS_BOOK = 'pokerBook', LS_NICKSEEN = 'pokerNickSeen', NICK_AT = 40;   // 二つ名は、同じ卓で 40 ハンド打ったらつく
+function getBook() { try { return JSON.parse(lsGet(LS_BOOK) || '{}'); } catch (e) { return {}; } }
+function getNickSeen() { try { return JSON.parse(lsGet(LS_NICKSEEN) || '{}'); } catch (e) { return {}; } }
+// GitHub の記録（と、まだ送っていない分）から作り直す。アプリを開いたときに呼ぶ
+async function rebuildBook() {
+  try {
+    const { hands } = await loadAllHands();
+    hands.sort((a, b) => (a.t < b.t ? -1 : 1));
+    const book = {}; for (const h of hands) addHandToBook(book, h);
+    const seen = getNickSeen(); for (const k in book) if (book[k].nick) seen[k] = 1;   // 作り直しで見つかった二つ名は、お知らせを出さない
+    lsSet(LS_BOOK, JSON.stringify(book)); lsSet(LS_NICKSEEN, JSON.stringify(seen));
+  } catch (e) { }
+}
+// 1ハンド終わるごとの更新（控えに足すだけ。正本はハンドの記録）
+function bookAfterHand(h) {
+  const book = getBook(), seen = getNickSeen();
+  addHandToBook(book, h);
+  const earned = h.seats.filter(st => st.who && book[st.who] && book[st.who].nick && !seen[st.who]).map(st => st.who);
+  earned.forEach(w => seen[w] = 1);
+  lsSet(LS_BOOK, JSON.stringify(book)); lsSet(LS_NICKSEEN, JSON.stringify(seen));
+  earned.forEach((who, k) => { const r = ROSTER.find(x => x.id === who); later(() => toast(`${r.name}さんに二つ名がつきました：<b>${book[who].nick}${r.name}</b>`), 900 + k * 2600); });
+}
+function addHandToBook(book, h) {
+  if (!h || !h.seats || !h.result) return;
+  const shownWho = h.result.shown || {};
+  for (const st of h.seats) {
+    if (st.me || !st.who || st.sitOut || st.out) continue;
+    const b = book[st.who] || (book[st.who] = { hands: 0, vpip: 0, pfr: 0, aggr: 0, calls: 0, faceBet: 0, foldBet: 0, sd: 0, bluff: 0, heroW: 0, heroL: 0 });
+    b.hands++;
+    const mine = h.actions.filter(a => a.seat === st.seat);
+    const pre = mine.filter(a => a.st === 0 && a.act !== 'sb' && a.act !== 'bb');
+    if (pre.some(a => a.act === 'call' || a.act === 'raise')) b.vpip++;
+    if (pre.some(a => a.act === 'raise')) b.pfr++;
+    for (let i = 0; i < h.actions.length; i++) {
+      const a = h.actions[i]; if (a.seat !== st.seat || a.st < 1) continue;
+      if (a.act === 'bet' || a.act === 'raise') b.aggr++; else if (a.act === 'call') b.calls++;
+      const facing = h.actions.slice(0, i).some(x => x.st === a.st && (x.act === 'bet' || x.act === 'raise'));
+      if (facing && a.act !== 'check') { b.faceBet++; if (a.act === 'fold') b.foldBet++; }
+    }
+    // ショーダウン：リバーで最後に賭けたのに役なしなら「ブラフが見えた」。自分（あなた）との勝ち負けも数える
+    if (h.result && h.result.showdown && shownWho[st.seat]) {
+      b.sd++;
+      const lastAggr = h.actions.filter(a => a.st === 3 && (a.act === 'bet' || a.act === 'raise')).pop();
+      const w = h.result.winners.some(x => x.seat === st.seat);
+      const myHand = (h.result.handNames || {})[st.seat];
+      if (lastAggr && lastAggr.seat === st.seat && myHand === 'ハイカード') b.bluff++;
+      if (h.result.heroWent === 'showdown') { if (h.result.winners.some(x => x.seat === h.hero.seat)) b.heroW++; else if (w) b.heroL++; }
+    }
+    b.nick = b.hands >= NICK_AT ? nickOf(b) : null;
+  }
+}
+// 実際の打ち方の数字から、一番目立つくせを二つ名にする（型そのものは見ない）
+function nickOf(b) {
+  const vp = b.vpip / b.hands, pf = b.pfr / b.hands, af = b.aggr / Math.max(1, b.calls), ftb = b.faceBet >= 8 ? b.foldBet / b.faceBet : null;
+  const c = [
+    ['石橋の', (0.17 - vp) * 6],
+    ['底なしの', vp > 0.3 && pf < 0.14 ? (vp - 0.3) * 4 + (0.14 - pf) * 4 + 0.1 : -1],
+    ['火の玉の', (pf - 0.25) * 6],
+    ['ハッタリの', b.bluff >= 2 ? 0.25 + b.bluff * 0.08 : -1],
+    ['逃げ足の', ftb !== null ? (ftb - 0.6) * 3 : -1],
+    ['鉄の心臓の', ftb !== null ? (0.25 - ftb) * 3 : -1],
+    ['仕掛け人の', af > 2.5 ? (af - 2.5) * 0.3 : -1],
+  ].sort((a, b) => b[1] - a[1]);
+  return c[0][1] > 0 ? c[0][0] : '職人の';
+}
+function toast(html) { const t = $('toast'); t.innerHTML = html; t.classList.remove('hidden'); t.classList.remove('show'); void t.offsetWidth; t.classList.add('show'); clearTimeout(G.toastT); G.toastT = setTimeout(() => t.classList.add('hidden'), 2400); }
+function showProfile(who) {
+  const r = ROSTER.find(x => x.id === who); if (!r) return;
+  const b = getBook()[who] || { hands: 0 };
+  const pcs = (a, n) => n ? Math.round(a / n * 100) + '%' : '—';
+  const nick = b.nick ? `<p class="profNick">「${b.nick}${r.name}」</p>` : `<p class="profNick dim">二つ名：あと ${Math.max(0, NICK_AT - b.hands)} ハンドで分かります</p>`;
+  $('profBody').innerHTML = `<div class="profFace">${matureSVG({ id: who + 'p', ...r.look }, 120)}</div><h3>${r.name}</h3>${nick}
+    ${G.showType ? `<p class="profType">型：${r.type}</p>` : ''}
+    <div class="profGrid">
+      <div><small>同じ卓で</small><b>${b.hands}</b><small>ハンド</small></div>
+      <div><small>参加率</small><b>${pcs(b.vpip, b.hands)}</b></div>
+      <div><small>レイズ率</small><b>${pcs(b.pfr, b.hands)}</b></div>
+      <div><small>ベットに降りる</small><b>${pcs(b.foldBet, b.faceBet)}</b></div>
+      <div><small>見えたブラフ</small><b>${b.bluff || 0}</b><small>回</small></div>
+      <div><small>ショーダウンで</small><b>${b.heroW || 0}勝${b.heroL || 0}敗</b><small>あなたから見て</small></div>
+    </div>`;
+  $('profBox').classList.remove('hidden');
+}
+
 function recordHand() {
   const h = G.hist; if (!h || h.result) return;
   h.board = G.board.map(cardStr);
@@ -583,7 +683,9 @@ function recordHand() {
     shown: G.street === 4 ? Object.fromEntries(G.players.filter(p => p.showCards && !p.human).map(p => [p.id, p.cards.map(cardStr)])) : {},
     heroNet: G.players[ME].stack - h.hero.start,
     heroWent: G.players[ME].folded ? 'fold' : (G.street === 4 ? 'showdown' : 'won'),
+    handNames: G.street === 4 ? Object.fromEntries(G.players.filter(p => p.res && !p.folded).map(p => [p.id, HAND_NAMES[p.res.cat]])) : undefined,
   };
+  try { bookAfterHand(h); } catch (e) { }
   if (!h.evalRunning) queueHist(h);
 }
 function queueHist(h) {
@@ -1406,9 +1508,9 @@ function humanAct(kind, to) {
 // 画面の描画
 // =========================================================
 // 席の位置（自分から時計回り、%）。自分は左下、真ん中の下は自分の手札の場所
-const SEAT_XY = [[19, 88], [12, 43], [12, 20], [50, 10], [88, 20], [88, 43]];   // 上の席を少し下げた（12/17、吹き出しがヘッダーに当たらないように）
-const BET_XY  = [[35, 76], [28, 36], [28, 23], [50, 26], [72, 23], [72, 36]];   // 上の席は手札を大きくしたので、チップを少し下げた（12/17）
-const BTN_XY  = [[31, 81], [23, 37], [23, 14], [63, 6], [77, 14], [77, 37]];
+const SEAT_XY = [[19, 88], [12, 43], [12, 20], [50, 12.5], [88, 20], [88, 43]];   // 常連の顔が手札で隠れすぎないように、手札を下へずらしたぶん席を調整（12/17）   // 上の席を少し下げた（12/17、吹き出しがヘッダーに当たらないように）
+const BET_XY  = [[35, 76], [29, 36], [29, 24], [50, 29], [71, 24], [71, 36]];   // 上の席は手札を大きくしたので、チップを少し下げた（12/17）
+const BTN_XY  = [[31, 81], [24, 37], [24, 14], [64, 8], [76, 14], [76, 37]];
 
 // ---------- アニメーション（12/17、テンポ重視：1つ 0.2〜0.3 秒） ----------
 // 画面は毎回まるごと描き直すので、動きごとに「始まった時刻」を覚えておき、描き直しても途中から続ける（animation-delay を負にする）
@@ -1471,7 +1573,7 @@ function render() {
     const k = (i - ME + NSEAT) % NSEAT;
     const [x, y] = SEAT_XY[k];
     // トーナメントで抜けた人は空席（順位を出す）
-    if (p.out) { html += `<div class="seat out" style="left:${x}%;top:${y}%"><div class="pos">${p.place}位</div><div class="stk">空席</div></div>`; return; }
+    if (p.out) { html += `<div class="seat out face" style="left:${x}%;top:${y}%"><div class="faceImg">${faceOf(p.who)}</div><div class="plate"><span class="pn">${p.place}位</span>${p.name || ''}</div></div>`; return; }
     const cls = ['seat', p.human ? 'me' : '', p.folded ? 'folded' : '', (G.handOver && p.win > 0) ? 'winner' : '', (!G.handOver && G.toAct === i && canAct(p)) ? 'turn' : ''].join(' ');
     let mini = '';
     if (!p.human && !p.folded && p.cards.length) {
@@ -1485,6 +1587,14 @@ function render() {
     // D：降りた人のカードが真ん中へ捨てられる
     let muck = '';
     if (!p.human && p.folded && p.last === 'フォールド') { const a = anim(`m${hn}-${i}`, 0, 300); if (a) muck = `<div class="muck" style="${fromC(x, y)}${a}">${cardHTML(null, 'back')}${cardHTML(null, 'back')}</div>`; }
+    if (!p.human) {   // 常連は顔の絵。名前と持ち点は、丸の上の札に出す
+      html += `<div class="${cls} face" data-who="${p.who}" style="left:${x}%;top:${y}%">
+      <div class="faceImg">${faceOf(p.who)}</div>
+      ${(G.handOver && p.win > 0) ? `<div class="bubble win a-pop" style="${anim(`w${hn}-${i}`, 250, 200) || ''}">勝ち ＋${fmtBB(p.win)}</div>` : (p.last ? `<div class="bubble a-pop" style="${anim(`u${hn}-${i}-${p.actN}-${p.last}`, 0, 200) || 'animation:none'}">${p.last}</div>` : '')}
+      <div class="plate"><span class="pn">${posOf(i)}</span>${p.name}<b>${fmtBB(p.stack)}</b></div>
+      ${G.showType ? `<div class="typ">${p.type}</div>` : ''}
+      ${mini}${muck}</div>`;
+    } else
     html += `<div class="${cls}" style="left:${x}%;top:${y}%">
       ${(G.handOver && p.win > 0) ? `<div class="bubble win a-pop" style="${anim(`w${hn}-${i}`, 250, 200) || ''}">勝ち ＋${fmtBB(p.win)}</div>` : (p.last ? `<div class="bubble a-pop" style="${anim(`u${hn}-${i}-${p.actN}-${p.last}`, 0, 200) || 'animation:none'}">${p.last}</div>` : '')}
       <div class="pos">${posOf(i)}</div>
@@ -1531,7 +1641,7 @@ $('btnKey').onclick = () => $('keyBox').classList.toggle('hidden');
 $('btnKeySave').onclick = () => { const v = $('keyInput').value.trim(); if (!v) return; lsSet(LS_TOKEN, v); $('keyInput').value = ''; $('keyBox').classList.add('hidden'); loadTable(true); };
 $('btnKeyDel').onclick = () => { lsDel(LS_TOKEN); lsDel(LS_TABLE); PREFLOP = null; $('keyBox').classList.add('hidden'); updateTableStatus(); };
 loadTable(false);
-updatePendingLabel(); sendPending();
+updatePendingLabel(); sendPending().then(rebuildBook, rebuildBook);   // 送ってから、GitHub の記録で常連の集計を作り直す
 $('btnStats').onclick = showStats;
 $('btnStatsBack').onclick = () => { $('stats').classList.add('hidden'); $('start').classList.remove('hidden'); };
 document.querySelectorAll('[data-sf]').forEach(b => b.onclick = () => { G.statsFilter = b.dataset.sf; renderStats(); });
@@ -1549,11 +1659,14 @@ $('rSlider').oninput = (e) => setRaise(+e.target.value);
 $('rMinus').onclick = () => setRaise(raiseState.to - 50);
 $('rPlus').onclick = () => setRaise(raiseState.to + 50);
 $('seats').addEventListener('click', (e) => {
+  const f = e.target.closest('[data-who]'); if (f && !e.target.closest('[data-sd]')) { showProfile(f.dataset.who); return; }
   const r = e.target.closest('[data-sd]'); if (!r || G.street !== 4) return;
   setSdFocus(+r.dataset.sd); render();
 });
 $('endAgain').onclick = () => startGame('real');
 $('endBack').onclick = () => { $('endBox').classList.add('hidden'); $('btnBack').click(); };
 $('score').addEventListener('click', () => { if ($('score').innerHTML) $('score').classList.toggle('open'); });
+$('profClose').onclick = () => $('profBox').classList.add('hidden');
+$('profBox').addEventListener('click', (e) => { if (e.target.id === 'profBox') $('profBox').classList.add('hidden'); });
 $('bNext').onclick = () => { $('afterBtns').classList.add('hidden'); $('mainBtns').classList.remove('hidden'); startHand(false); };
 $('bRebuy').onclick = () => { G.players[ME].stack = START_STACK; $('bRebuy').classList.add('hidden'); $('bNext').disabled = false; render(); };

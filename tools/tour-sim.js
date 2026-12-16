@@ -1,9 +1,9 @@
 // トーナメントを自動で何回も回して、1回のハンド数・自分の順位・チップの合計がずれないかを確かめる
 // 自分は「堅実」の真ん中の打ち方（コンピューターと同じ考え方）で打つ
 const fs=require('fs'),vm=require('vm');
-const code=fs.readFileSync(process.argv[2],'utf8'), table=fs.readFileSync(process.argv[3],'utf8'); const N=+(process.argv[4]||100);
+const code=['faces.js','roster.js'].map(n=>{try{return fs.readFileSync(require('path').join(require('path').dirname(process.argv[2]),n),'utf8')}catch(e){return ''}}).join('\n')+'\n'+fs.readFileSync(process.argv[2],'utf8'), table=fs.readFileSync(process.argv[3],'utf8'); const N=+(process.argv[4]||100);
 const el=()=>({classList:{add(){},remove(){},toggle(){}},style:{},innerHTML:'',textContent:'',children:[],appendChild(){},addEventListener(){},click(){},dataset:{}});
-const q=[];const ctx={console,Math,Set,Array,Object,Number,JSON,Date,performance:{now:()=>Date.now()},matchMedia:()=>({matches:true}),document:{getElementById:()=>el(),querySelectorAll:()=>[],createElement:el},setTimeout:(f)=>{q.push(f);return 1},fetch:()=>Promise.reject(),localStorage:{getItem(){return null},setItem(){},removeItem(){}}};
+const q=[];const ctx={console,Math,Set,Array,Object,Number,JSON,Date,performance:{now:()=>Date.now()},matchMedia:()=>({matches:true}),document:{body:{classList:{toggle(){},add(){},remove(){}}},getElementById:()=>el(),querySelectorAll:()=>[],createElement:el},setTimeout:(f)=>{q.push(f);return 1},fetch:()=>Promise.reject(),localStorage:{getItem(){return null},setItem(){},removeItem(){}}};
 vm.createContext(ctx);
 vm.runInContext(code+`;PREFLOP=JSON.parse(${JSON.stringify(table)}); if(typeof setPushFold==="function") setPushFold(JSON.parse(${JSON.stringify(fs.readFileSync(process.argv[2].replace(/app.js$/,"pushfold.json"),"utf8"))}));
 gradeBySim=function(){}; gradePreflop=function(){}; recordHand=function(){};

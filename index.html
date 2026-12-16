@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="manifest" href="manifest.json">
 <title>ポーカー</title>
-<link rel="stylesheet" href="style.css?v=20261217012834">
+<link rel="stylesheet" href="style.css?v=20261217021341">
 </head>
 <body>
 
@@ -59,6 +59,10 @@
     <div id="myHand" class="cards"></div>
   </div>
 
+  <!-- 相手のプロフィール（席を押すと出る） -->
+  <div id="profBox" class="hidden"><div class="profCard"><div id="profBody"></div><button id="profClose" class="act fold">閉じる</button></div></div>
+  <div id="toast" class="hidden"></div>
+
   <!-- トーナメントの終了画面 -->
   <div id="endBox" class="hidden">
     <div class="endCard">
@@ -101,6 +105,8 @@
   </div>
 </section>
 
-<script src="app.js?v=20261217012834"></script>
+<script src="faces.js?v=20261217021341"></script>
+<script src="roster.js?v=20261217021341"></script>
+<script src="app.js?v=20261217021341"></script>
 </body>
 </html>

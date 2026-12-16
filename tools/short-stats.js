@@ -1,10 +1,10 @@
 // トーナメントで持ち点が少ない（実質 25BB 未満）ときの、コンピューターのプリフロップを型ごとに数える
 // 見るもの：オールインでない小さなレイズの割合（少ないほど自然）、最初に参加するときのオールイン率、オールインを受けたときのコール率
 const fs=require('fs'),vm=require('vm');
-const appPath=process.argv[2], code=fs.readFileSync(appPath,'utf8'), table=fs.readFileSync(process.argv[3],'utf8'); const N=+(process.argv[4]||100);
+const appPath=process.argv[2], code=['faces.js','roster.js'].map(n=>{try{return fs.readFileSync(require('path').join(require('path').dirname(appPath),n),'utf8')}catch(e){return ''}}).join('\n')+'\n'+fs.readFileSync(appPath,'utf8'), table=fs.readFileSync(process.argv[3],'utf8'); const N=+(process.argv[4]||100);
 const pf=fs.readFileSync(appPath.replace(/app\.js$/,'pushfold.json'),'utf8');
 const el=()=>({classList:{add(){},remove(){},toggle(){}},style:{},innerHTML:'',textContent:'',children:[],appendChild(){},addEventListener(){},click(){},dataset:{}});
-const q=[];const ctx={console,Math,Set,Array,Object,Number,JSON,Date,Uint8Array,performance:{now:()=>Date.now()},matchMedia:()=>({matches:true}),document:{getElementById:()=>el(),querySelectorAll:()=>[],createElement:el},setTimeout:(f)=>{q.push(f);return 1},fetch:()=>Promise.reject(),localStorage:{getItem(){return null},setItem(){},removeItem(){}}};
+const q=[];const ctx={console,Math,Set,Array,Object,Number,JSON,Date,Uint8Array,performance:{now:()=>Date.now()},matchMedia:()=>({matches:true}),document:{body:{classList:{toggle(){},add(){},remove(){}}},getElementById:()=>el(),querySelectorAll:()=>[],createElement:el},setTimeout:(f)=>{q.push(f);return 1},fetch:()=>Promise.reject(),localStorage:{getItem(){return null},setItem(){},removeItem(){}}};
 vm.createContext(ctx);
 vm.runInContext(code+`;PREFLOP=JSON.parse(${JSON.stringify(table)}); if(typeof setPushFold==="function") setPushFold(JSON.parse(${JSON.stringify(pf)}));
 gradeBySim=function(){}; gradePreflop=function(){}; recordHand=function(){};

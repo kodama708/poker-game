@@ -1,8 +1,8 @@
 // 型ごとに、同じ場面（6人卓・BTN・実質 10BB）でオールインする手の割合と、BTN のオールインに BB がコールする手の割合を測る
 const fs=require('fs'),vm=require('vm');
-const appPath=process.argv[2], code=fs.readFileSync(appPath,'utf8'); const pf=fs.readFileSync(appPath.replace(/app\.js$/,'pushfold.json'),'utf8');
+const appPath=process.argv[2], code=['faces.js','roster.js'].map(n=>{try{return fs.readFileSync(require('path').join(require('path').dirname(appPath),n),'utf8')}catch(e){return ''}}).join('\n')+'\n'+fs.readFileSync(appPath,'utf8'); const pf=fs.readFileSync(appPath.replace(/app\.js$/,'pushfold.json'),'utf8');
 const el=()=>({classList:{add(){},remove(){},toggle(){}},style:{},innerHTML:'',textContent:'',children:[],appendChild(){},addEventListener(){},click(){},dataset:{}});
-const ctx={console,Math,Set,Array,Object,Number,JSON,Date,Uint8Array,performance:{now:()=>0},matchMedia:()=>({matches:true}),document:{getElementById:()=>el(),querySelectorAll:()=>[],createElement:el},setTimeout(){},fetch:()=>Promise.reject(),localStorage:{getItem(){return null},setItem(){},removeItem(){}}};
+const ctx={console,Math,Set,Array,Object,Number,JSON,Date,Uint8Array,performance:{now:()=>0},matchMedia:()=>({matches:true}),document:{body:{classList:{toggle(){},add(){},remove(){}}},getElementById:()=>el(),querySelectorAll:()=>[],createElement:el},setTimeout(){},fetch:()=>Promise.reject(),localStorage:{getItem(){return null},setItem(){},removeItem(){}}};
 vm.createContext(ctx);
 vm.runInContext(code+`;setPushFold(JSON.parse(${JSON.stringify(pf)}));
 globalThis.res={};

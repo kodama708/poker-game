@@ -1,9 +1,9 @@
 // トーナメントを自動で回して、終了画面の「判断の振り返り」の中身を確かめる（プリフロップの表の採点だけ。計算の目安は省く）
 // 自分は「堅実」の真ん中の打ち方（コンピューターと同じ考え方）で打つ
 const fs=require('fs'),vm=require('vm');
-const code=fs.readFileSync(process.argv[2],'utf8'), table=fs.readFileSync(process.argv[3],'utf8'); const N=+(process.argv[4]||100);
+const code=['faces.js','roster.js'].map(n=>{try{return fs.readFileSync(require('path').join(require('path').dirname(process.argv[2]),n),'utf8')}catch(e){return ''}}).join('\n')+'\n'+fs.readFileSync(process.argv[2],'utf8'), table=fs.readFileSync(process.argv[3],'utf8'); const N=+(process.argv[4]||100);
 const el=()=>({classList:{add(){},remove(){},toggle(){}},style:{},innerHTML:'',textContent:'',children:[],appendChild(){},addEventListener(){},click(){},dataset:{}});
-const q=[];const ctx={console,Math,Set,Array,Object,Number,JSON,Date,performance:{now:()=>Date.now()},matchMedia:()=>({matches:true}),document:{getElementById:()=>el(),querySelectorAll:()=>[],createElement:el},setTimeout:(f)=>{q.push(f);return 1},fetch:()=>Promise.reject(),localStorage:{getItem(){return null},setItem(){},removeItem(){}}};
+const q=[];const ctx={console,Math,Set,Array,Object,Number,JSON,Date,performance:{now:()=>Date.now()},matchMedia:()=>({matches:true}),document:{body:{classList:{toggle(){},add(){},remove(){}}},getElementById:()=>el(),querySelectorAll:()=>[],createElement:el},setTimeout:(f)=>{q.push(f);return 1},fetch:()=>Promise.reject(),localStorage:{getItem(){return null},setItem(){},removeItem(){}}};
 vm.createContext(ctx);
 vm.runInContext(code+`;PREFLOP=JSON.parse(${JSON.stringify(table)}); if(typeof setPushFold==="function") setPushFold(JSON.parse(${JSON.stringify(fs.readFileSync(process.argv[2].replace(/app.js$/,"pushfold.json"),"utf8"))}));
 gradeBySim=function(){}; recordHand=function(){};

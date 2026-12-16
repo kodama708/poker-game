@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261217012316';
+const APP_VERSION = '20261217012834';
 // iPhone のホーム画面アプリは古い版を覚えていることがあるので、開いたときに新しい版があれば読み直す
 (async () => {
   try {
@@ -286,6 +286,7 @@ function newDeck() {
 
 function startGame(mode) {
   G.token++; G.mode = mode; G.showType = false; updateTypeBtn(); G.handNo = 0;
+  document.body.classList.toggle('mode-real', mode === 'real');   // トーナメントは採点の欄を出さない
   G.players = Array.from({ length: NSEAT }, (_, i) => newPlayer(i));
   G.button = rndInt(0, NSEAT - 1);
   G.tourId = mode === 'real' ? Date.now().toString(36) : null; G.maxStack = START_STACK; G.tourOver = false; G.tourHists = [];
@@ -1169,6 +1170,7 @@ function setScore(main, sub) {
   if (G.mode === 'real') { G.scoreMain = ''; $('score').innerHTML = ''; return; }   // トーナメント中は採点を出さない
   if (main !== undefined) G.scoreMain = main;
   G.scoreSub = sub || '';
+  $('score').classList.remove('open');
   $('score').innerHTML = G.scoreMain ? `<div class="srow">${G.scoreMain}</div>` + (G.scoreSub ? `<div class="ssub">${G.scoreSub}</div>` : '') : '';
 }
 
@@ -1404,9 +1406,9 @@ function humanAct(kind, to) {
 // 画面の描画
 // =========================================================
 // 席の位置（自分から時計回り、%）。自分は左下、真ん中の下は自分の手札の場所
-const SEAT_XY = [[19, 88], [12, 43], [12, 19], [50, 8], [88, 19], [88, 43]];
+const SEAT_XY = [[19, 88], [12, 43], [12, 20], [50, 10], [88, 20], [88, 43]];   // 上の席を少し下げた（12/17、吹き出しがヘッダーに当たらないように）
 const BET_XY  = [[35, 76], [28, 36], [28, 23], [50, 26], [72, 23], [72, 36]];   // 上の席は手札を大きくしたので、チップを少し下げた（12/17）
-const BTN_XY  = [[31, 81], [23, 37], [23, 13], [63, 4], [77, 13], [77, 37]];
+const BTN_XY  = [[31, 81], [23, 37], [23, 14], [63, 6], [77, 14], [77, 37]];
 
 // ---------- アニメーション（12/17、テンポ重視：1つ 0.2〜0.3 秒） ----------
 // 画面は毎回まるごと描き直すので、動きごとに「始まった時刻」を覚えておき、描き直しても途中から続ける（animation-delay を負にする）
@@ -1552,5 +1554,6 @@ $('seats').addEventListener('click', (e) => {
 });
 $('endAgain').onclick = () => startGame('real');
 $('endBack').onclick = () => { $('endBox').classList.add('hidden'); $('btnBack').click(); };
+$('score').addEventListener('click', () => { if ($('score').innerHTML) $('score').classList.toggle('open'); });
 $('bNext').onclick = () => { $('afterBtns').classList.add('hidden'); $('mainBtns').classList.remove('hidden'); startHand(false); };
 $('bRebuy').onclick = () => { G.players[ME].stack = START_STACK; $('bRebuy').classList.add('hidden'); $('bNext').disabled = false; render(); };

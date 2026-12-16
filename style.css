@@ -316,3 +316,37 @@ input[type=range]{accent-color:#b38a3e}
 #game #score{padding:5px 10px}
 #game #score .srow{flex-wrap:wrap;row-gap:2px;column-gap:8px;line-height:1.35}
 #game #score small{font-size:11px;color:var(--muted)}
+
+/* ショーダウンの対決表（12/17）：卓の上の方の真ん中。勝った人が上。行を押すと役の5枚が光る */
+.sdBox{position:absolute;left:50%;top:20%;transform:translateX(-50%);width:58%;z-index:4;
+  display:flex;flex-direction:column;gap:5px;padding:7px;border-radius:14px;
+  background:linear-gradient(rgba(20,15,11,.94),rgba(12,9,7,.94));border:1px solid #8a6a2a;
+  box-shadow:0 8px 24px rgba(0,0,0,.6)}
+.sdrow{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:10px;cursor:pointer;
+  border:1px solid rgba(216,178,90,.15);background:rgba(255,255,255,.03)}
+.sdrow.won{background:linear-gradient(90deg,rgba(216,178,90,.22),rgba(216,178,90,.06))}
+.sdrow.focus{border-color:var(--gold2);box-shadow:0 0 0 1px var(--gold2),0 0 12px rgba(243,220,154,.35)}
+.sdwho{width:44px;font-weight:700;font-size:14px;color:var(--gold2);text-align:center}
+.sdcards{display:flex;gap:3px}
+.sdcards .card{width:34px;height:48px;font-size:16px;border-radius:5px}
+.sdcards .card .s{font-size:16px}
+.sdres{display:flex;flex-direction:column;line-height:1.2;min-width:0}
+.sdres b{font-size:15px;color:var(--text);white-space:nowrap}
+.sdres small{font-size:12px;color:var(--muted);white-space:nowrap}
+.sdrow.won .sdres b,.sdrow.won .sdres small{color:var(--gold2)}
+.sdhint{font-size:10px;color:#9c8b6a;text-align:center;margin-top:1px}
+.sdBox.many{gap:3px;padding:5px}
+.sdBox.many .sdrow{padding:2px 6px}
+.sdBox.many .sdcards .card{width:26px;height:36px;font-size:13px}
+.sdBox.many .sdcards .card .s{font-size:12px}
+.sdBox.many .sdres b{font-size:13px}
+/* 対決表を小さめに：場のカードや横の席の手札に重ならないように */
+.sdBox{width:auto;max-width:64%;top:19%;gap:4px;padding:6px}
+.sdrow{gap:7px;padding:3px 8px 3px 6px}
+.sdwho{width:auto;min-width:40px;white-space:nowrap;font-size:13px}
+.sdcards .card{width:28px;height:40px;font-size:14px;border-radius:4px}
+.sdcards .card .s{font-size:13px}
+.sdres b{font-size:14px}
+.sdres small{font-size:11px}
+.sdhint{font-size:9.5px}
+.sdBox.many .sdcards .card{width:24px;height:34px;font-size:12px}

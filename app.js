@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261217002902';
+const APP_VERSION = '20261217003647';
 // iPhone のホーム画面アプリは古い版を覚えていることがあるので、開いたときに新しい版があれば読み直す
 (async () => {
   try {
@@ -185,6 +185,12 @@ function eval7(cards) {
 }
 
 // 7枚の中から、役に使う5枚を探す（勝ち役のカードを光らせるため）
+// ショーダウンで、選んだ人の役に使った5枚を光らせる
+function setSdFocus(id) {
+  G.sdFocus = id;
+  const p = G.players[id];
+  G.winCards = new Set(bestFive(p.cards.concat(G.board)).map(ck));
+}
 function bestFive(cards) {
   let best = null, bestV = -1;
   for (let a = 0; a < cards.length; a++) for (let b = a + 1; b < cards.length; b++) {
@@ -270,7 +276,7 @@ function startHand(first) {
   }
   G.deck = newDeck(); G.board = []; G.street = 0; G.handOver = false;
   G.potOpened = false; G.humanActedPre = false; G.preActs = [];
-  G.winCards = null; G.equity = null; G.reserve = null; updateReserveBtn();
+  G.winCards = null; G.sdFocus = null; G.equity = null; G.reserve = null; updateReserveBtn();
   for (const p of G.players) {
     Object.assign(p, { bet: 0, total: 0, folded: false, allIn: false, acted: false, cards: [], last: p.note || '', win: 0, showCards: false });
     p.note = '';
@@ -457,8 +463,7 @@ function showdown() {
     for (const w of order) { const add = share + (rest > 0 ? rest : 0); rest = 0; w.stack += add; w.win += add; }
   }
   const ws = G.players.filter(p => p.win > 0);
-  G.winCards = new Set();
-  ws.forEach(w => bestFive(w.cards.concat(G.board)).forEach(c => G.winCards.add(ck(c))));
+  setSdFocus(ws[0].id);   // 最初は勝った人の役の5枚を光らせる。対決表の行を押すと切り替わる（12/17）
   const txt = ws.map(w => `${w.human ? 'あなた' : posOf(w.id)}（${HAND_NAMES[w.res.cat]}）+${fmtBB(w.win)}BB`).join('、');
   endHand('ショーダウン：' + txt);
 }
@@ -1252,7 +1257,10 @@ function render() {
   const hl = (c) => !wc || !c ? '' : (wc.has(ck(c)) ? 'win' : 'dim');
   $('board').innerHTML = [0, 1, 2, 3, 4].map(i => cardHTML(G.board[i], hl(G.board[i]))).join('');
   const me = G.players[ME];
-  $('myHand').innerHTML = me.cards.length ? me.cards.map(c => cardHTML(c, me.folded ? 'dim' : (me.win > 0 ? hl(c) : (wc ? 'dim' : '')))).join('') : cardHTML(null) + cardHTML(null);
+  // 手札の光らせ方：ショーダウンでは、選んだ人の手札だけ役の5枚を光らせ、ほかの人の手札は暗くしない（12/17）
+  const sd = G.street === 4 && G.sdFocus != null;
+  const handHl = (p, c) => sd ? (p.id === G.sdFocus ? hl(c) : '') : (p.win > 0 ? hl(c) : (wc ? 'dim' : ''));
+  $('myHand').innerHTML = me.cards.length ? me.cards.map(c => cardHTML(c, me.folded ? 'dim' : handHl(me, c))).join('') : cardHTML(null) + cardHTML(null);
   // オールインのあとの勝率バー
   if (G.equity && !G.handOver) {
     $('equity').innerHTML = G.equity.map(e => `<div class="eqrow"><span>${e.id === ME ? 'あなた' : posOf(e.id)}</span>` +
@@ -1266,7 +1274,7 @@ function render() {
     const [x, y] = SEAT_XY[k];
     const cls = ['seat', p.human ? 'me' : '', p.folded ? 'folded' : '', (G.handOver && p.win > 0) ? 'winner' : '', (!G.handOver && G.toAct === i && canAct(p)) ? 'turn' : ''].join(' ');
     let mini = '';
-    if (!p.human && !p.folded && p.cards.length) mini = `<div class="mini">${p.showCards ? p.cards.map(c => cardHTML(c, p.win > 0 ? hl(c) : (wc ? 'dim' : ''))).join('') : cardHTML(null, 'back') + cardHTML(null, 'back')}</div>`;
+    if (!p.human && !p.folded && p.cards.length) mini = `<div class="mini">${p.showCards ? p.cards.map(c => cardHTML(c, handHl(p, c))).join('') : cardHTML(null, 'back') + cardHTML(null, 'back')}</div>`;
     html += `<div class="${cls}" style="left:${x}%;top:${y}%">
       ${(G.handOver && p.win > 0) ? `<div class="bubble win">勝ち ＋${fmtBB(p.win)}</div>` : (p.last ? `<div class="bubble">${p.last}</div>` : '')}
       <div class="pos">${posOf(i)}</div>
@@ -1278,7 +1286,15 @@ function render() {
   });
   const cp = collectedPot();
   const winners = G.handOver ? G.players.filter(p => p.win > 0) : [];
-  if (winners.length) {
+  if (sd) {
+    // 対決表：戦った人を縦に並べる（勝った人が上）。行を押すと、その人の役の5枚が光る
+    const live = G.players.filter(p => !p.folded && p.res).sort((a, b) => (b.win - a.win) || (b.res.v - a.res.v));
+    const rows = live.map(p => `<div class="sdrow ${p.win > 0 ? 'won' : ''} ${p.id === G.sdFocus ? 'focus' : ''}" data-sd="${p.id}">` +
+      `<span class="sdwho">${p.human ? 'あなた' : posOf(p.id)}</span>` +
+      `<span class="sdcards">${p.cards.map(c => cardHTML(c)).join('')}</span>` +
+      `<span class="sdres"><b>${HAND_NAMES[p.res.cat]}</b><small>${p.win > 0 ? '勝ち ＋' + fmtBB(p.win) + 'BB' : '負け'}</small></span></div>`).join('');
+    html += `<div class="sdBox ${live.length > 3 ? 'many' : ''}">${rows}<div class="sdhint">行を押すと、その人の役の5枚が光ります</div></div>`;
+  } else if (winners.length) {
     const rows = winners.map(w => `<div class="wrow"><b>${w.human ? 'あなた' : posOf(w.id)} の勝ち</b>` +
       `<span>${w.res && G.street === 4 ? HAND_NAMES[w.res.cat] + '　' : ''}＋${fmtBB(w.win)}BB</span></div>`).join('');
     html += `<div class="potBox result">${chipStack(winners.reduce((a, w) => a + w.win, 0), true)}<div>${rows}</div></div>`;
@@ -1312,5 +1328,9 @@ $('rOk').onclick = () => humanAct('raise', raiseState.to);
 $('rSlider').oninput = (e) => setRaise(+e.target.value);
 $('rMinus').onclick = () => setRaise(raiseState.to - 50);
 $('rPlus').onclick = () => setRaise(raiseState.to + 50);
+$('seats').addEventListener('click', (e) => {
+  const r = e.target.closest('[data-sd]'); if (!r || G.street !== 4) return;
+  setSdFocus(+r.dataset.sd); render();
+});
 $('bNext').onclick = () => { $('afterBtns').classList.add('hidden'); $('mainBtns').classList.remove('hidden'); startHand(false); };
 $('bRebuy').onclick = () => { G.players[ME].stack = START_STACK; $('bRebuy').classList.add('hidden'); $('bNext').disabled = false; render(); };

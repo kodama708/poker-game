@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261217021341';
+const APP_VERSION = '20261217021949';
 // iPhone のホーム画面アプリは古い版を覚えていることがあるので、開いたときに新しい版があれば読み直す
 (async () => {
   try {
@@ -304,7 +304,7 @@ function startGame(mode) {
   G.button = rndInt(0, NSEAT - 1);
   G.tourId = mode === 'real' ? Date.now().toString(36) : null; G.maxStack = START_STACK; G.tourOver = false; G.tourHists = [];
   $('endBox').classList.add('hidden');
-  $('start').classList.add('hidden'); $('game').classList.remove('hidden');
+  $('start').classList.add('hidden'); $('game').classList.remove('hidden'); G.rankRes = null;
   startHand(true);
 }
 
@@ -544,6 +544,9 @@ function tourAfterHand() {
     if (!me.out) me.place = 1;
     const champ = G.players.find(p => !p.out);
     G.tourOver = { place: me.place, of: NSEAT, hands: G.handNo, maxStack: G.maxStack, level: G.level, champion: champ ? champ.id : null };
+    const before = getRank(), res = applyPlace(before, me.place);
+    G.rankRes = { before, after: res.st, delta: res.delta, change: res.change };
+    lsSet(LS_RANK, JSON.stringify(res.st));
     if (G.hist) G.hist.tourEnd = G.tourOver;
   }
 }
@@ -552,6 +555,12 @@ function showTourEnd() {
   $('endTitle').textContent = t.place === 1 ? '優勝！' : `${t.of}人中 ${t.place}位`;
   $('endBody').innerHTML = `<div><small>ハンド数</small><b>${t.hands}</b></div><div><small>最高の持ち点</small><b>${t.maxStack.toLocaleString()}</b></div><div><small>最後のレベル</small><b>Lv${t.level}</b></div>`;
   $('endReview').innerHTML = tourReviewHTML();
+  const rr = G.rankRes;
+  if (rr) {
+    const msg = rr.change === 'up' ? `<p class="rankUp">${RANK_NAMES[rr.after.idx]}に${rr.after.idx === 10 ? 'なりました' : rr.after.idx > 10 ? '昇段' : '昇級'}！</p>` :
+      rr.change === 'down' ? `<p class="rankDown">${RANK_NAMES[rr.after.idx]}に降段…</p>` : '';
+    $('endRank').innerHTML = msg + `<div class="rankDelta ${rr.delta > 0 ? 'plus' : rr.delta < 0 ? 'minus' : ''}">${rr.delta > 0 ? '＋' : rr.delta < 0 ? '−' : '±'}${Math.abs(rr.delta)} ポイント</div>` + rankHTML(rr.after);
+  } else $('endRank').innerHTML = '';
   $('endBox').classList.remove('hidden');
 }
 // 判断の振り返り：このトーナメントの採点をまとめる（表の採点＋計算の目安）
@@ -593,11 +602,42 @@ function setPending(a) { lsSet(LS_PENDING, JSON.stringify(a)); updatePendingLabe
 const LS_BOOK = 'pokerBook', LS_NICKSEEN = 'pokerNickSeen', NICK_AT = 40;   // 二つ名は、同じ卓で 40 ハンド打ったらつく
 function getBook() { try { return JSON.parse(lsGet(LS_BOOK) || '{}'); } catch (e) { return {}; } }
 function getNickSeen() { try { return JSON.parse(lsGet(LS_NICKSEEN) || '{}'); } catch (e) { return {}; } }
+// ---- 段級位（12/17）：トーナメントの順位でポイントが動く。10級〜九段。級は30ポイントで上がる。段は降格あり（初段からは落ちない）----
+const RANK_NAMES = ['10級', '9級', '8級', '7級', '6級', '5級', '4級', '3級', '2級', '1級', '初段', '二段', '三段', '四段', '五段', '六段', '七段', '八段', '九段'];
+const KYU_PT = [0, 40, 25, 15, 5, 0, 0], KYU_NEED = 30, LS_RANK = 'pokerRank';
+const danNeed = (d) => 100 + 50 * (d - 1);                         // d 段から次の段へ必要なポイント
+const danPt = (place, d) => [0, 40, 25, 10, 0, -(10 + 5 * d), -(20 + 5 * d)][place];
+function applyPlace(st, place) {   // st = { idx: 0〜18, pts } → 新しい st と、ポイントの増減・昇段／降段
+  let { idx, pts } = st, delta, change = null;
+  if (idx < 10) {
+    delta = KYU_PT[place] || 0; pts += delta;
+    while (pts >= KYU_NEED && idx < 10) { pts -= KYU_NEED; idx++; change = 'up'; if (idx === 10) { pts = danNeed(1) / 2; break; } }
+  } else {
+    const d = idx - 9; delta = danPt(place, d); pts += delta;
+    if (idx < 18 && pts >= danNeed(d)) { idx++; pts = danNeed(d + 1) / 2; change = 'up'; }
+    else if (pts < 0) { if (d > 1) { idx--; pts = danNeed(d - 1) / 2; change = 'down'; } else pts = 0; }
+  }
+  return { st: { idx, pts }, delta, change };
+}
+function rankNeed(st) { return st.idx < 10 ? KYU_NEED : st.idx < 18 ? danNeed(st.idx - 9) : null; }
+function getRank() { try { return JSON.parse(lsGet(LS_RANK)) || { idx: 0, pts: 0 }; } catch (e) { return { idx: 0, pts: 0 }; } }
+function rankFromHands(hands) {
+  let st = { idx: 0, pts: 0 };
+  for (const h of hands) if (h.tourEnd && h.mode === 'real') st = applyPlace(st, h.tourEnd.place).st;
+  return st;
+}
+function rankHTML(st) {
+  const need = rankNeed(st);
+  return `<div class="rankName">${RANK_NAMES[st.idx]}</div>` + (need ? `<div class="rankBar"><i style="width:${Math.round(clamp(st.pts / need, 0, 1) * 100)}%"></i></div><div class="rankPts">${st.pts} / ${need} ポイント</div>` : '<div class="rankPts">最高位</div>');
+}
+function updateRankBox() { const el = $('rankBox'); if (el) el.innerHTML = `<small>あなたの段級位</small>` + rankHTML(getRank()); }
+
 // GitHub の記録（と、まだ送っていない分）から作り直す。アプリを開いたときに呼ぶ
 async function rebuildBook() {
   try {
     const { hands } = await loadAllHands();
     hands.sort((a, b) => (a.t < b.t ? -1 : 1));
+    lsSet(LS_RANK, JSON.stringify(rankFromHands(hands))); updateRankBox();
     const book = {}; for (const h of hands) addHandToBook(book, h);
     const seen = getNickSeen(); for (const k in book) if (book[k].nick) seen[k] = 1;   // 作り直しで見つかった二つ名は、お知らせを出さない
     lsSet(LS_BOOK, JSON.stringify(book)); lsSet(LS_NICKSEEN, JSON.stringify(seen));
@@ -1646,7 +1686,8 @@ $('btnStats').onclick = showStats;
 $('btnStatsBack').onclick = () => { $('stats').classList.add('hidden'); $('start').classList.remove('hidden'); };
 document.querySelectorAll('[data-sf]').forEach(b => b.onclick = () => { G.statsFilter = b.dataset.sf; renderStats(); });
 document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => startGame(b.dataset.mode));
-$('btnBack').onclick = () => { G.token++; G.handOver = true; $('game').classList.add('hidden'); $('start').classList.remove('hidden'); sendPending(); };
+updateRankBox();
+$('btnBack').onclick = () => { updateRankBox(); G.token++; G.handOver = true; $('game').classList.add('hidden'); $('start').classList.remove('hidden'); sendPending(); };
 function updateTypeBtn() { $('btnType').textContent = G.showType ? '型を隠す' : '型を見る'; $('btnType').classList.toggle('on', G.showType); }
 $('btnType').onclick = () => { G.showType = !G.showType; updateTypeBtn(); render(); };
 $('bReserve').onclick = () => { G.reserve = G.reserve ? null : 'checkfold'; updateReserveBtn(); };

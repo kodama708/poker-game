@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261217003647';
+const APP_VERSION = '20261217004906';
 // iPhone のホーム画面アプリは古い版を覚えていることがあるので、開いたときに新しい版があれば読み直す
 (async () => {
   try {
@@ -274,6 +274,7 @@ function startHand(first) {
     if (G.mode === 'practice') { if (p.stack < START_STACK) p.stack = START_STACK; }
     else if (!p.human && p.stack <= 0) { p.stack = START_STACK; assignType(p); p.note = '補充して戻ってきた'; }
   }
+  ANIM = {};
   G.deck = newDeck(); G.board = []; G.street = 0; G.handOver = false;
   G.potOpened = false; G.humanActedPre = false; G.preActs = [];
   G.winCards = null; G.sdFocus = null; G.equity = null; G.reserve = null; updateReserveBtn();
@@ -349,6 +350,7 @@ function loop() {
 
 function doAction(p, kind, raiseTo) {
   const toCall = G.currentBet - p.bet, betBefore = G.currentBet;
+  p.actN = (p.actN || 0) + 1;
   if (kind === 'fold') { p.folded = true; p.last = 'フォールド'; }
   else if (kind === 'call') {
     if (toCall <= 0) p.last = 'チェック';
@@ -1234,6 +1236,19 @@ const SEAT_XY = [[19, 88], [12, 43], [12, 19], [50, 8], [88, 19], [88, 43]];
 const BET_XY  = [[35, 76], [28, 36], [28, 23], [50, 26], [72, 23], [72, 36]];   // 上の席は手札を大きくしたので、チップを少し下げた（12/17）
 const BTN_XY  = [[31, 81], [23, 37], [23, 13], [63, 4], [77, 13], [77, 37]];
 
+// ---------- アニメーション（12/17、テンポ重視：1つ 0.2〜0.3 秒） ----------
+// 画面は毎回まるごと描き直すので、動きごとに「始まった時刻」を覚えておき、描き直しても途中から続ける（animation-delay を負にする）
+let ANIM = {};
+const REDUCED = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();
+function anim(key, delay, dur) {
+  if (REDUCED) return null;
+  const now = performance.now(); if (ANIM[key] === undefined) ANIM[key] = now;
+  const el = now - ANIM[key]; if (el > delay + dur + 30) return null;
+  return `animation-delay:${Math.round(delay - el)}ms;`;
+}
+// カードの html に動きのクラスと style を足す
+function withAnim(html, cls, style) { return style == null ? html : html.replace('<div class="card', `<div style="${style}" class="${cls} card`); }
+
 function cardHTML(c, extra = '') {
   if (extra === 'back') return `<div class="card back"></div>`;
   if (!c) return `<div class="card empty ${extra}"></div>`;
@@ -1255,12 +1270,21 @@ function render() {
   $('handNo').textContent = `ハンド ${G.handNo}`;
   const wc = G.winCards;
   const hl = (c) => !wc || !c ? '' : (wc.has(ck(c)) ? 'win' : 'dim');
-  $('board').innerHTML = [0, 1, 2, 3, 4].map(i => cardHTML(G.board[i], hl(G.board[i]))).join('');
+  const TW = $('table').clientWidth || 380, TH = $('table').clientHeight || 500, hn = G.handNo;
+  const fromC = (x, y) => `--dx:${Math.round((50 - x) / 100 * TW)}px;--dy:${Math.round((46 - y) / 100 * TH)}px;`;   // 卓の真ん中から見た位置
+  const dealOrd = (i) => (i - G.button - 1 + NSEAT) % NSEAT;   // SB から順に配る
+  // B：場のカードをめくる（フロップは3枚を少しずつずらす）
+  $('board').innerHTML = [0, 1, 2, 3, 4].map(i => {
+    const c = G.board[i], h = cardHTML(c, hl(c));
+    return c ? withAnim(h, 'a-flip', anim(`b${hn}-${i}`, i < 3 ? i * 80 : 0, 240)) : h;
+  }).join('');
   const me = G.players[ME];
   // 手札の光らせ方：ショーダウンでは、選んだ人の手札だけ役の5枚を光らせ、ほかの人の手札は暗くしない（12/17）
   const sd = G.street === 4 && G.sdFocus != null;
   const handHl = (p, c) => sd ? (p.id === G.sdFocus ? hl(c) : '') : (p.win > 0 ? hl(c) : (wc ? 'dim' : ''));
-  $('myHand').innerHTML = me.cards.length ? me.cards.map(c => cardHTML(c, me.folded ? 'dim' : handHl(me, c))).join('') : cardHTML(null) + cardHTML(null);
+  // A：配る（自分の手札も、真ん中から飛んでくる）
+  $('myHand').innerHTML = me.cards.length ? me.cards.map((c, j) => withAnim(cardHTML(c, me.folded ? 'dim' : handHl(me, c)), 'a-deal',
+    anim(`d${hn}-${ME}-${j}`, (j * NSEAT + dealOrd(ME)) * 35, 220) && (fromC(66, 89) + anim(`d${hn}-${ME}-${j}`, (j * NSEAT + dealOrd(ME)) * 35, 220)))).join('') : cardHTML(null) + cardHTML(null);
   // オールインのあとの勝率バー
   if (G.equity && !G.handOver) {
     $('equity').innerHTML = G.equity.map(e => `<div class="eqrow"><span>${e.id === ME ? 'あなた' : posOf(e.id)}</span>` +
@@ -1274,13 +1298,23 @@ function render() {
     const [x, y] = SEAT_XY[k];
     const cls = ['seat', p.human ? 'me' : '', p.folded ? 'folded' : '', (G.handOver && p.win > 0) ? 'winner' : '', (!G.handOver && G.toAct === i && canAct(p)) ? 'turn' : ''].join(' ');
     let mini = '';
-    if (!p.human && !p.folded && p.cards.length) mini = `<div class="mini">${p.showCards ? p.cards.map(c => cardHTML(c, handHl(p, c))).join('') : cardHTML(null, 'back') + cardHTML(null, 'back')}</div>`;
+    if (!p.human && !p.folded && p.cards.length) {
+      const sidx = G.players.filter(o => o.showCards && !o.human && !o.folded).indexOf(p);
+      mini = `<div class="mini">${p.showCards
+        // E：見せるときは1枚ずつめくる
+        ? p.cards.map((c, j) => withAnim(cardHTML(c, handHl(p, c)), 'a-flip', anim(`s${hn}-${i}-${j}`, sidx * 120 + j * 60, 240))).join('')
+        // A：配る
+        : [0, 1].map(j => { const a = anim(`d${hn}-${i}-${j}`, (j * NSEAT + dealOrd(i)) * 35, 220); return withAnim(cardHTML(null, 'back'), 'a-deal', a && fromC(x, y) + a); }).join('')}</div>`;
+    }
+    // D：降りた人のカードが真ん中へ捨てられる
+    let muck = '';
+    if (!p.human && p.folded && p.last === 'フォールド') { const a = anim(`m${hn}-${i}`, 0, 300); if (a) muck = `<div class="muck" style="${fromC(x, y)}${a}">${cardHTML(null, 'back')}${cardHTML(null, 'back')}</div>`; }
     html += `<div class="${cls}" style="left:${x}%;top:${y}%">
-      ${(G.handOver && p.win > 0) ? `<div class="bubble win">勝ち ＋${fmtBB(p.win)}</div>` : (p.last ? `<div class="bubble">${p.last}</div>` : '')}
+      ${(G.handOver && p.win > 0) ? `<div class="bubble win a-pop" style="${anim(`w${hn}-${i}`, 250, 200) || ''}">勝ち ＋${fmtBB(p.win)}</div>` : (p.last ? `<div class="bubble a-pop" style="${anim(`u${hn}-${i}-${p.actN}-${p.last}`, 0, 200) || 'animation:none'}">${p.last}</div>` : '')}
       <div class="pos">${posOf(i)}</div>
       <div class="stk">${fmtBB(p.stack)}</div>
       ${!p.human && G.showType ? `<div class="typ">${p.type}</div>` : (p.human ? '<div class="typ">あなた</div>' : '')}
-      ${mini}</div>`;
+      ${mini}${muck}</div>`;
     if (p.bet > 0) { const [bx, by] = BET_XY[k]; html += `<div class="betchip" style="left:${bx}%;top:${by}%">${chipStack(p.bet)}<b>${fmtBB(p.bet)}</b></div>`; }
     if (i === G.button) { const [dx, dy] = BTN_XY[k]; html += `<div class="dealer" style="left:${dx}%;top:${dy}%">D</div>`; }
   });
@@ -1293,7 +1327,8 @@ function render() {
       `<span class="sdwho">${p.human ? 'あなた' : posOf(p.id)}</span>` +
       `<span class="sdcards">${p.cards.map(c => cardHTML(c)).join('')}</span>` +
       `<span class="sdres"><b>${HAND_NAMES[p.res.cat]}</b><small>${p.win > 0 ? '勝ち ＋' + fmtBB(p.win) + 'BB' : '負け'}</small></span></div>`).join('');
-    html += `<div class="sdBox ${live.length > 3 ? 'many' : ''}">${rows}<div class="sdhint">行を押すと、その人の役の5枚が光ります</div></div>`;
+    const nShown = live.filter(p => !p.human).length;
+    html += `<div class="sdBox a-fade ${live.length > 3 ? 'many' : ''}" style="${anim(`sd${hn}`, 150 + nShown * 120, 200) || 'animation:none'}">${rows}<div class="sdhint">行を押すと、その人の役の5枚が光ります</div></div>`;
   } else if (winners.length) {
     const rows = winners.map(w => `<div class="wrow"><b>${w.human ? 'あなた' : posOf(w.id)} の勝ち</b>` +
       `<span>${w.res && G.street === 4 ? HAND_NAMES[w.res.cat] + '　' : ''}＋${fmtBB(w.win)}BB</span></div>`).join('');
@@ -1301,7 +1336,16 @@ function render() {
   } else {
     html += `<div class="potBox">${cp > 0 ? chipStack(cp, true) : ''}<div><small>ポット</small><b>${fmtBB(cp)}</b></div></div>`;
   }
+  // C：真ん中のチップが、勝った人の席へ滑っていく
+  winners.forEach(w => {
+    const k = (w.id - ME + NSEAT) % NSEAT, [x, y] = SEAT_XY[k], a = anim(`p${hn}-${w.id}`, 100, 350);
+    if (a) html += `<div class="flychip" style="left:${x}%;top:${y}%;${fromC(x, y)}${a}">${chipStack(w.win, true)}</div>`;
+  });
   seats.innerHTML = html;
+  // 動きが残っている間は、終わりまで描き直しを続ける（最後の形にそろえるため）
+  if (Object.values(ANIM).some(t => performance.now() - t < 1200) && !G.animTick) {
+    G.animTick = setTimeout(() => { G.animTick = null; render(); }, 1250);
+  }
 }
 
 // =========================================================

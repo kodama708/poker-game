@@ -350,3 +350,30 @@ input[type=range]{accent-color:#b38a3e}
 .sdres small{font-size:11px}
 .sdhint{font-size:9.5px}
 .sdBox.many .sdcards .card{width:24px;height:34px;font-size:12px}
+
+/* =========================================================
+   アニメーション（12/17、テンポ重視）。transform は使わず translate / scale を使う
+   （手札を傾けている transform とぶつからないように）
+   ========================================================= */
+@keyframes aDeal{from{translate:var(--dx) var(--dy);scale:.6;opacity:.2}to{translate:0 0;scale:1;opacity:1}}
+@keyframes aFlip{0%{scale:0 1;filter:brightness(.6)}100%{scale:1 1;filter:none}}
+@keyframes aPop{0%{scale:.5;opacity:0}70%{scale:1.08;opacity:1}100%{scale:1;opacity:1}}
+@keyframes aFade{from{opacity:0;translate:-50% 6px}to{opacity:1;translate:-50% 0}}
+@keyframes aMuck{from{translate:0 0;opacity:1;scale:1}to{translate:var(--dx) var(--dy);opacity:0;scale:.5}}
+@keyframes aFly{from{translate:calc(-50% + var(--dx)) calc(-50% + var(--dy));opacity:1}80%{opacity:1}to{translate:-50% -50%;opacity:0}}
+.a-deal{animation:aDeal .22s ease-out both}
+.a-flip{animation:aFlip .24s ease-out both}
+.a-pop{animation:aPop .2s ease-out both}
+.sdBox.a-fade{animation:aFade .2s ease-out both}
+.sdBox{transform:none;translate:-50% 0}
+.muck{position:absolute;left:50%;top:50%;margin:-25px 0 0 -36px;display:flex;pointer-events:none;z-index:1;animation:aMuck .3s ease-in both}
+.muck .card{width:36px;height:50px}
+.flychip{position:absolute;z-index:6;pointer-events:none;animation:aFly .35s ease-in-out both}
+/* 4人以上のショーダウンでも場のカードに重ならないように、さらに詰める */
+.sdBox.many{top:18%;gap:2px;padding:4px}
+.sdBox.many .sdrow{padding:1px 6px}
+.sdBox.many .sdcards .card{width:22px;height:30px;font-size:11px;border-radius:3px}
+.sdBox.many .sdcards .card .s{font-size:10px}
+.sdBox.many .sdres b{font-size:12px}
+.sdBox.many .sdres small{font-size:10px}
+.sdBox.many .sdhint{display:none}

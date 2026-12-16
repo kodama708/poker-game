@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261217022636';
+const APP_VERSION = '20261217035202';
 // iPhone のホーム画面アプリは古い版を覚えていることがあるので、開いたときに新しい版があれば読み直す
 (async () => {
   try {
@@ -258,14 +258,19 @@ function newPlayer(i) {
   return p;
 }
 // ---- 常連（12/17）：16 人から5人を選んで座らせる。性格の数字は人ごとに固定で、毎回少しだけ揺れる ----
+// 仙人が座る確率：あなたの段級位が上がるほど高い（10級 3% → 初段 13% → 九段 28%）
+const senninRate = (idx) => 0.03 + 0.25 * Math.pow(idx / 18, 1.5);
 function seatRegulars() {
-  const pool = ROSTER.slice(); for (let i = pool.length - 1; i > 0; i--) { const j = rndInt(0, i); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+  const sennin = ROSTER.find(r => r.type === '仙人');
+  const pool = ROSTER.filter(r => r !== sennin); for (let i = pool.length - 1; i > 0; i--) { const j = rndInt(0, i); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+  if (sennin && Math.random() < senninRate(getRank().idx)) pool.splice(rndInt(0, 4), 0, sennin);
   let k = 0; for (const p of G.players) if (!p.human) setRegular(p, pool[k++]);
 }
 function setRegular(p, r) {
   p.who = r.id; p.name = r.name; p.type = r.type;
   const j = (v) => clamp(v + rnd(-4, 4), 1, 100);
   p.prm = { part: j(r.prm.part), agg: j(r.prm.agg), bluff: j(r.prm.bluff), stick: j(r.prm.stick), size: j(r.prm.size) };
+  if (r.prm.g) p.prm = { ...r.prm };   // 仙人は育てた数字のまま（揺らさない）
 }
 const FACE_CACHE = {};
 function faceOf(who) { const r = ROSTER.find(x => x.id === who); if (!r) return ''; return FACE_CACHE[who] || (FACE_CACHE[who] = matureSVG({ id: who, ...r.look }, 100)); }
@@ -741,11 +746,12 @@ function addHandToBook(book, h) {
       if (lastAggr && lastAggr.seat === st.seat && myHand === 'ハイカード') b.bluff++;
       if (h.result.heroWent === 'showdown') { if (h.result.winners.some(x => x.seat === h.hero.seat)) b.heroW++; else if (w) b.heroL++; }
     }
-    b.nick = b.hands >= NICK_AT ? nickOf(b) : null;
+    b.nick = b.hands >= NICK_AT ? nickOf(b, st.who) : null;
   }
 }
 // 実際の打ち方の数字から、一番目立つくせを二つ名にする（型そのものは見ない）
-function nickOf(b) {
+function nickOf(b, who) {
+  if (who === 'kimura') return '仙人';   // 仙人だけは、くせではなく正体が二つ名になる
   const vp = b.vpip / b.hands, pf = b.pfr / b.hands, af = b.aggr / Math.max(1, b.calls), ftb = b.faceBet >= 8 ? b.foldBet / b.faceBet : null;
   const c = [
     ['石橋の', (0.17 - vp) * 6],
@@ -765,7 +771,7 @@ function showProfile(who) {
   const pcs = (a, n) => n ? Math.round(a / n * 100) + '%' : '—';
   const nick = b.nick ? `<p class="profNick">「${b.nick}${r.name}」</p>` : `<p class="profNick dim">二つ名：あと ${Math.max(0, NICK_AT - b.hands)} ハンドで分かります</p>`;
   $('profBody').innerHTML = `<div class="profFace">${matureSVG({ id: who + 'p', ...r.look }, 120)}</div><h3>${r.name}</h3>${nick}
-    ${G.showType ? `<p class="profType">型：${r.type}</p>` : ''}
+    ${G.showType ? `<p class="profType">型：${r.type === '仙人' ? '？' : r.type}</p>` : ''}
     <div class="profGrid">
       <div><small>同じ卓で</small><b>${b.hands}</b><small>ハンド</small></div>
       <div><small>参加率</small><b>${pcs(b.vpip, b.hands)}</b></div>
@@ -1125,20 +1131,26 @@ function cpuPostflop(p) {
   const nOpp = inHand().length - 1;
   const eq = equity(p.cards, T.board, nOpp, T.eqIters || 250);
   const pot = potTotal();
+  // 仙人（遺伝的アルゴリズムで育てた人）だけは、判断の数字を遺伝子 P.g から使う。ほかの人は今までの式のまま（12/17）
+  const g = P.g || null;
+  const sizeOf = (k) => g ? [1 / 3, 1 / 2, 2 / 3, 1][clamp(Math.round(k * 3 + rnd(-0.4, 0.4)), 0, 3)] : betFraction(P);
   if (toCall <= 0) {
-    const valueTh = 0.75 - P.agg / 400;              // 0.5〜0.75
-    const frac = betFraction(P);
-    if (eq > valueTh && Math.random() < 0.5 + P.agg / 200) return { kind: 'raise', to: legalRaiseTo(p, Math.max(BB, pot * frac)) };
-    if (Math.random() < P.bluff / 300 / Math.max(1, nOpp - 0.5)) return { kind: 'raise', to: legalRaiseTo(p, Math.max(BB, pot * frac)) };
+    const valueTh = g ? g.valueTh : 0.75 - P.agg / 400;              // 0.5〜0.75
+    const betP = g ? g.betProb : 0.5 + P.agg / 200;
+    const bluffP = g ? g.bluffBet / Math.max(1, nOpp - 0.5) : P.bluff / 300 / Math.max(1, nOpp - 0.5);
+    const frac = sizeOf(g ? g.sizeBet : 0);
+    if (eq > valueTh && Math.random() < betP) return { kind: 'raise', to: legalRaiseTo(p, Math.max(BB, pot * frac)) };
+    if (Math.random() < bluffP) return { kind: 'raise', to: legalRaiseTo(p, Math.max(BB, pot * (g ? sizeOf(g.sizeBluff) : frac))) };
     return { kind: 'call' };                          // チェック
   }
   const odds = toCall / (pot + toCall);
-  const need = odds * (1.2 - P.stick / 125);         // 粘り強いほど低い勝率でもついていく
-  const frac = betFraction(P);
+  let need = odds * (g ? g.callMul * (T.street === 3 ? g.riverMul : 1) : 1.2 - P.stick / 125);   // 粘り強いほど低い勝率でもついていく
+  const eqF = g ? eq - g.betDisc * toCall / pot : eq;   // 賭けてきた相手の手は、ランダムより強いとみなして割り引く（仙人だけ）
+  const frac = sizeOf(g ? g.sizeRaise : 0);
   const raiseTo = legalRaiseTo(p, T.currentBet + (pot + toCall) * frac);
-  if (raiseTo && eq > 0.8 - P.agg / 500 && Math.random() < P.agg / 120) return { kind: 'raise', to: raiseTo };
-  if (eq >= need) return { kind: 'call' };
-  if (raiseTo && Math.random() < P.bluff / 900) return { kind: 'raise', to: raiseTo };
+  if (raiseTo && eqF > (g ? g.raiseEq : 0.8 - P.agg / 500) && Math.random() < (g ? g.raiseProb : P.agg / 120)) return { kind: 'raise', to: raiseTo };
+  if (eqF >= need) return { kind: 'call' };
+  if (raiseTo && Math.random() < (g ? g.bluffRaise : P.bluff / 900)) return { kind: 'raise', to: raiseTo };
   return { kind: 'fold' };
 }
 
@@ -1696,7 +1708,7 @@ function render() {
       <div class="faceImg">${faceOf(p.who)}</div>
       ${(G.handOver && p.win > 0) ? `<div class="bubble win a-pop" style="${anim(`w${hn}-${i}`, 250, 200) || ''}">勝ち ＋${fmtBB(p.win)}</div>` : (p.last ? `<div class="bubble a-pop" style="${anim(`u${hn}-${i}-${p.actN}-${p.last}`, 0, 200) || 'animation:none'}">${p.last}</div>` : '')}
       <div class="plate"><span class="pn">${posOf(i)}</span>${p.name}<b>${fmtBB(p.stack)}</b></div>
-      ${G.showType ? `<div class="typ">${p.type}</div>` : ''}
+      ${G.showType ? `<div class="typ">${p.type === '仙人' ? '？' : p.type}</div>` : ''}
       ${mini}${muck}</div>`;
     } else
     html += `<div class="${cls}" style="left:${x}%;top:${y}%">

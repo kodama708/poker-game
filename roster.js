@@ -19,12 +19,13 @@ const ROSTER = [
     look: { fem: 1, skin: '#f2d2b6', hair: 'pony', hairColor: '#2a1c14', eyeShape: 'tsuri', eyeColor: '#3a2a1a', brow: 'up', mouth: 'smile', lips: '#b8545c', cheek: 18.5, jaw: 8, jawY: 58, chinY: 68, chinR: 3.4, fringe: 31, coat: '#3a4a3a', collar: 'round', earrings: '#d8d8e0', bg: '#2e3a2e' } },
   { id: 'matsumoto', name: '松本', type: '堅実', prm: { part: 48, agg: 84, bluff: 34, stick: 38, size: 66 },
     look: { skin: '#dcae88', hair: 'short', hairColor: '#1a1410', eyeShape: 'tsuri', eyeColor: '#2a1a10', brow: 'calm', mouth: 'smirk', stubble: 1, cheek: 20, jaw: 14, jawY: 62, chinY: 71, chinR: 5, fringe: 29, coat: '#5a4030', collar: 'v', bg: '#3a2a20' } },
-  // ---- ついてくる（コーリングステーション）----
+  // ---- ついてくる（コーリングステーション）。木村は仙人になったので3人 ----
   { id: 'tanaka', name: '田中', type: 'ついてくる', prm: { part: 88, agg: 22, bluff: 12, stick: 90, size: 35 },
     look: { skin: '#e8b88e', hair: 'side', hairColor: '#4a2e1c', hat: 'cap', hatColor: '#2f6a50', eyeShape: 'normal', eyeColor: '#3a2412', brow: 'up', mouth: 'open', blush: 1, cheek: 22, jaw: 17, jawY: 63, chinY: 70, chinR: 7, coat: '#8a6a2a', collar: 'round', bg: '#4a3a1c' } },
   { id: 'ono', name: '小野', type: 'ついてくる', prm: { part: 80, agg: 30, bluff: 20, stick: 82, size: 45 },
     look: { fem: 1, skin: '#fde6d4', hair: 'pony', hairColor: '#c98a3a', eyeShape: 'normal', eyeColor: '#3f7a4a', brow: 'up', mouth: 'open', blush: 1, cheek: 18.5, jaw: 7, jawY: 57, chinY: 68, chinR: 3, fringe: 32, coat: '#2f6a4a', collar: 'hoodie', bg: '#2a4a3a' } },
-  { id: 'kimura', name: '木村', type: 'ついてくる', prm: { part: 92, agg: 14, bluff: 8, stick: 94, size: 28 },
+  // 仙人：型にしばられない特別な人。遺伝的アルゴリズムで育てた数字（tools/sennin/、12/17）。どの卓にもたまに座り、あなたの段級位が上がるほど出やすい
+  { id: 'kimura', name: '木村', type: '仙人', prm: {part: 96.9, agg: 16.4, bluff: 49.1, stick: 100, size: 73.2, g: {valueTh: 0.586, betProb: 1, bluffBet: 0.08, sizeBet: 1, sizeBluff: 0.478, callMul: 1.366, riverMul: 1.501, betDisc: 0.376, raiseEq: 0.632, raiseProb: 0.826, bluffRaise: 0.045, sizeRaise: 0.143}},
     look: { skin: '#eccaa8', hair: 'sennin', hairColor: '#ece8e0', wrinkles: 1, beard: 'long', longBrows: 1, eyeShape: 'line', eyeColor: '#4a3a2a', brow: 'none', browColor: '#efebe4', mouth: 'smile', cheek: 20.5, jaw: 15, jawY: 62, chinY: 70, chinR: 6, coat: '#6a5a40', collar: 'v', bg: '#4a3e2e' } },
   { id: 'inoue', name: '井上', type: 'ついてくる', prm: { part: 76, agg: 36, bluff: 26, stick: 76, size: 52 },
     look: { fem: 1, skin: '#f6d8c0', hair: 'long', hairColor: '#8a5a3a', eyeShape: 'tare', eyeColor: '#6a4a2a', brow: 'worried', mouth: 'smile', lips: '#e07a80', blush: 1, necklace: '#e9e2d2', cheek: 19.5, jaw: 9, jawY: 58, chinY: 68, chinR: 4, fringe: 32, coat: '#c08a8a', collar: 'round', bg: '#5a3a3a' } },

@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261217171506';
+const APP_VERSION = '20261218004937';
 // iPhone のホーム画面アプリは古い版を覚えていることがあるので、開いたときに新しい版があれば読み直す
 (async () => {
   try {
@@ -1277,8 +1277,15 @@ function cpuShortPreflop(p, h, pos, eff) {
   const shove = () => (p.stack + p.bet > T.currentBet ? { kind: 'raise', to: p.stack + p.bet } : { kind: 'call' });
   const P = p.prm, n = T.players.filter(o => !o.out).length;
   // 型の差をはっきり出すため、100BB のときより強く効かせる（堅実の真ん中＝表どおり）
-  const loose = Math.pow(2, (P.part - 50) / 40 + (P.agg - 72) / 80);   // オールインの広さ：参加の広さと強気さ
-  const stick = Math.pow(2, (P.stick - 50) / 40 + (P.part - 50) / 80); // コールの広さ：粘り強さと参加の広さ
+  let loose = Math.pow(2, (P.part - 50) / 40 + (P.agg - 72) / 80);   // オールインの広さ：参加の広さと強気さ
+  let stick = Math.pow(2, (P.stick - 50) / 40 + (P.part - 50) / 80); // コールの広さ：粘り強さと参加の広さ
+  const g = P.g && P.g.pushW !== undefined ? P.g : null;              // トーナメント用の仙人（12/18）：育てた広さと、点数差の見方
+  if (g) {
+    const mine = p.stack + p.bet;
+    let mxBehind = 0; for (const o of T.players) if (o !== p && !o.folded && !o.out) mxBehind = Math.max(mxBehind, o.stack + o.bet);
+    loose = g.pushW * (mine > mxBehind ? 1 + g.coverBonus : 1);       // 残っている全員より多ければ、飛ばされないので広げる
+    stick = g.callW;
+  }
   const allInTo = p.stack + p.bet;
   const acts = actionsOf(T).filter(a => a.st === 0 && a.act === 'raise');
   if (T.currentBet <= BB) {
@@ -1301,6 +1308,7 @@ function cpuShortPreflop(p, h, pos, eff) {
   const last = acts[acts.length - 1]; if (!last) return null;
   const raiser = T.players[last.seat];
   const S = Math.min(p.stack + p.bet, raiser.stack + raiser.bet) / BB;
+  if (g && raiser.stack + raiser.bet >= p.stack + p.bet) stick *= 1 - g.bustTight * (n === 4 ? 1 : 0.5);   // 負けたら飛ぶコール（あと1人で賞金の4人のときは特に）は狭める
   let ok = pfLookup(n, S / stick, `${posOf(last.seat)}>${pos}`, h);
   if (ok === null) ok = pfLookup(2, S / stick, 'SB>BB', h);               // 表にない並び（リンプのあとなど）は1対1の表で代わりにする
   if (!ok) return { kind: T.currentBet - p.bet <= 0 ? 'call' : 'fold' };
@@ -1403,6 +1411,26 @@ function betFraction(P) {
   return fr[i];
 }
 
+// ---- トーナメント用の仙人（12/18）が使う判断の材料 ----
+// 強いドロー：フラッシュまであと1枚（同じマーク4枚、手札が1枚以上入る）か、両側が空いたストレートまであと1枚。すでに出来ている役は除く
+function strongDraw(hole, board) {
+  const all = hole.concat(board);
+  for (let s = 0; s < 4; s++) { const n = all.filter(c => c.s === s).length; if (n === 4 && hole.some(c => c.s === s)) return true; }
+  const has = new Set(all.map(c => c.r)), hr = new Set(hole.map(c => c.r));
+  if (has.has(14)) has.add(1);
+  for (let lo = 1; lo <= 10; lo++) { let k = 0; for (let r = lo; r < lo + 5; r++) if (has.has(r)) k++; if (k === 5) return false; }   // ストレートが出来ている
+  for (let lo = 2; lo <= 10; lo++) {   // lo〜lo+3 の4枚がそろい、lo-1 と lo+4 のどちらでもよい（両側が空いている）
+    let ok = true, mine = false; for (let r = lo; r < lo + 4; r++) { if (!has.has(r)) ok = false; if (hr.has(r)) mine = true; }
+    if (ok && mine && lo + 4 <= 14) return true;
+  }
+  return false;
+}
+// 後ろの位置：まだ降りておらずオールインでもない人の中で、このストリートで最後に打つ人
+function isLastToAct(p) {
+  const order = (i) => (i - T.button - 1 + NSEAT * 2) % NSEAT;
+  return !T.players.some(o => o !== p && !o.folded && !o.out && !o.allIn && order(o.id) > order(p.id));
+}
+
 function cpuPostflop(p) {
   const P = p.prm, toCall = T.currentBet - p.bet;
   const nOpp = inHand().length - 1;
@@ -1411,23 +1439,34 @@ function cpuPostflop(p) {
   const eq = (toCall <= 0 || g) ? equity(p.cards, T.board, nOpp, T.eqIters || 250) : null;   // ベットを受けた仙人以外は下の equityVsBet を使う
   const pot = potTotal();
   const sizeOf = (k) => g ? [1 / 3, 1 / 2, 2 / 3, 1][clamp(Math.round(k * 3 + rnd(-0.4, 0.4)), 0, 3)] : betFraction(P);
+  // トーナメント用の仙人（12/18）だけ：位置とドローを見る。ほかの人と今の仙人は今までどおり
+  const v2 = !!(g && g.drawBet !== undefined);
+  const ip = v2 && isLastToAct(p), pm = ip ? g.ipMul : 1;
+  const draw = v2 && (T.board.length === 3 || T.board.length === 4) && strongDraw(p.cards, T.board);
   if (toCall <= 0) {
     const valueTh = g ? g.valueTh : 0.75 - P.agg / 400;              // 0.5〜0.75
     const betP = g ? g.betProb : 0.5 + P.agg / 200;
     const bluffP = g ? g.bluffBet / Math.max(1, nOpp - 0.5) : P.bluff / 300 / Math.max(1, nOpp - 0.5);
     const frac = sizeOf(g ? g.sizeBet : 0);
-    if (eq > valueTh && Math.random() < betP) return { kind: 'raise', to: legalRaiseTo(p, Math.max(BB, pot * frac)) };
-    if (Math.random() < bluffP) return { kind: 'raise', to: legalRaiseTo(p, Math.max(BB, pot * (g ? sizeOf(g.sizeBluff) : frac))) };
+    const bluffTo = () => legalRaiseTo(p, Math.max(BB, pot * (g ? sizeOf(g.sizeBluff) : frac)));
+    if (eq > valueTh && Math.random() < Math.min(1, betP * pm)) return { kind: 'raise', to: legalRaiseTo(p, Math.max(BB, pot * frac)) };
+    if (v2) {   // トーナメント用の仙人：ドローで賭ける／リバーで外れたドローでブラフ
+      if (draw && Math.random() < Math.min(1, g.drawBet * pm)) return { kind: 'raise', to: bluffTo() };
+      if (T.board.length === 5 && !(eq > valueTh) && strongDraw(p.cards, T.board.slice(0, 4)) && Math.random() < Math.min(1, g.riverBluff * pm) / Math.max(1, nOpp - 0.5)) return { kind: 'raise', to: bluffTo() };
+    }
+    if (Math.random() < Math.min(1, bluffP * pm)) return { kind: 'raise', to: bluffTo() };
     return { kind: 'call' };                          // チェック
   }
   // ベットを受けたとき：仙人以外は、ベットしてきた相手の手を絞った勝率で考える（12/17）
   const eqB = g ? eq : equityVsBet(p.cards, T.board, nOpp, toCall / Math.max(1, pot - toCall), T.eqIters || 250);
   const odds = toCall / (pot + toCall);
   let need = odds * (g ? g.callMul * (T.street === 3 ? g.riverMul : 1) : 1.2 - P.stick / 125);   // 粘り強いほど低い勝率でもついていく
+  if (v2 && !ip) need *= g.oopCall;   // 前の位置では、ついていく基準を変える
   const eqF = g ? eq - g.betDisc * toCall / pot : eqB;   // 賭けてきた相手の手は、ランダムより強いとみなす（仙人は育てた割引、ほかは手を絞った勝率）
   const frac = sizeOf(g ? g.sizeRaise : 0);
   const raiseTo = legalRaiseTo(p, T.currentBet + (pot + toCall) * frac);
   if (raiseTo && eqF > (g ? g.raiseEq : 0.8 - P.agg / 500) && Math.random() < (g ? g.raiseProb : P.agg / 120)) return { kind: 'raise', to: raiseTo };
+  if (raiseTo && draw && Math.random() < g.drawRaise) return { kind: 'raise', to: raiseTo };   // ドローでレイズし返す
   if (eqF >= need) return { kind: 'call' };
   if (raiseTo && Math.random() < (g ? g.bluffRaise : P.bluff / 900)) return { kind: 'raise', to: raiseTo };
   return { kind: 'fold' };

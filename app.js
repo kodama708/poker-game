@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261217162807';
+const APP_VERSION = '20261217163856';
 // iPhone のホーム画面アプリは古い版を覚えていることがあるので、開いたときに新しい版があれば読み直す
 (async () => {
   try {
@@ -739,8 +739,56 @@ function coinsFrom(hands, got) {   // hands：古い順
   }
   c += days.size * DAILY_COINS;
   for (const k in got) c += ACH_COINS[k] || 0;
+  for (const m of allMinis()) c += m.net || 0;   // ミニゲームの増減（12/17）
   return c;
 }
+// ---- ミニゲーム（12/17）：コインを賭けて遊ぶ。記録はハンドと同じ道（未送信→poker-data の hands/）で送り、kind:'mini' で区別する ----
+// ハンドの集計は result のある記録だけを使うので、ミニゲームの記録はそちらに混ざらない
+function allMinis() {
+  const all = [].concat(...Object.values(getHandCache()), getPending()), seen = new Set();
+  return all.filter(m => m && m.kind === 'mini' && !seen.has(m.id) && seen.add(m.id));
+}
+const CH = { bets: [50, 100, 500, 1000], bet: 100, busy: false, tera: 0.04 };   // 丁半：当たったら儲けから寺銭 4 分（本来の丁半の原則）
+function diceSVG(n) {
+  const P = { 1: [[50, 50]], 2: [[28, 28], [72, 72]], 3: [[26, 26], [50, 50], [74, 74]], 4: [[28, 28], [72, 28], [28, 72], [72, 72]], 5: [[26, 26], [74, 26], [50, 50], [26, 74], [74, 74]], 6: [[28, 24], [72, 24], [28, 50], [72, 50], [28, 76], [72, 76]] }[n];
+  return `<svg viewBox="0 0 100 100"><rect x="4" y="4" width="92" height="92" rx="18" fill="#f6efe0" stroke="#bba77e" stroke-width="3"/>${P.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${n === 1 ? 13 : 9}" fill="${n === 1 ? '#b3261e' : '#2a1d12'}"/>`).join('')}</svg>`;
+}
+function showMini() { $('start').classList.add('hidden'); $('mini').classList.remove('hidden'); renderChohan(); }
+function renderChohan(msg) {
+  const coins = getCoins();
+  const shown = CH.busy ? CH.before - CH.bet : coins;   // 壺を開けるまでは、賭け金を払っただけの数を見せる（結果が先に分からないように）
+  if (CH.bet > coins) CH.bet = [...CH.bets].reverse().find(b => b <= coins) || CH.bets[0];
+  $('chCoins').innerHTML = `🪙 <b>${shown.toLocaleString()}</b> コイン`;
+  $('chBets').innerHTML = CH.bets.map(b => `<button class="ghost pill ${b === CH.bet ? 'on' : ''}" data-chbet="${b}" ${b > coins ? 'disabled' : ''}>${b.toLocaleString()}</button>`).join('');
+  const win = CH.bet + Math.round(CH.bet * (1 - CH.tera));
+  $('chNote').textContent = coins < CH.bets[0] ? 'コインが足りません' : `当たると ${win.toLocaleString()}（賭け金 ${CH.bet.toLocaleString()} ＋ 儲けから寺銭 4 分を引いた ${(win - CH.bet).toLocaleString()}）`;
+  if (msg !== undefined) $('chMsg').innerHTML = msg;
+  const hist = allMinis().filter(m => m.game === 'chohan' && !(CH.busy && m.id === CH.cur)).slice(-8).reverse();
+  $('chHist').innerHTML = hist.map(m => `<span class="${m.net > 0 ? 'plus' : 'minus'}">${m.dice[0]}・${m.dice[1]} ${(m.dice[0] + m.dice[1]) % 2 ? '半' : '丁'}</span>`).join('');
+  document.querySelectorAll('[data-pickch]').forEach(b => b.disabled = CH.busy || coins < CH.bets[0]);
+}
+function playChohan(pick) {
+  if (CH.busy) return; const bet = CH.bet;
+  if (getCoins() < bet) return;
+  CH.busy = true; CH.before = getCoins();
+  const d = [rndInt(1, 6), rndInt(1, 6)], han = (d[0] + d[1]) % 2 === 1, hit = (pick === '半') === han;
+  const net = hit ? Math.round(bet * (1 - CH.tera)) : -bet;
+  // 先に記録してからコインを動かす（途中でアプリを閉じても記録が残るように）
+  const rec = { v: 1, kind: 'mini', game: 'chohan', id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), t: new Date().toISOString(), bet, pick, dice: d, net };
+  CH.cur = rec.id;
+  const a = getPending(); a.push(rec); setPending(a); if (a.length >= SEND_EVERY) sendPending();
+  setCoins(getCoins() + net);
+  $('chMsg').innerHTML = `「${pick}」に ${bet.toLocaleString()}`;
+  const bowl = $('chBowl'); bowl.classList.remove('open'); bowl.classList.add('shake'); $('chDice').classList.add('hide');
+  $('chDice').innerHTML = diceSVG(d[0]) + diceSVG(d[1]);
+  renderChohan();
+  setTimeout(() => {
+    bowl.classList.remove('shake'); bowl.classList.add('open'); $('chDice').classList.remove('hide');
+    const sum = d[0] + d[1], name = d[0] === d[1] ? 'ゾロ目' : '';
+    setTimeout(() => { CH.busy = false; renderChohan(`<b>${d[0]}・${d[1]}（${sum}）${name ? ' ' + name : ''}　${han ? '半' : '丁'}</b><br>${hit ? `<span class="plus">当たり ＋${net.toLocaleString()}</span>` : `<span class="minus">はずれ −${bet.toLocaleString()}</span>`}`); }, 350);
+  }, 900);
+}
+
 function getCoins() { const v = +lsGet(LS_COINS); return isFinite(v) && lsGet(LS_COINS) !== null ? v : START_COINS; }
 function setCoins(v) { lsSet(LS_COINS, String(v)); updateCoinBox(); }
 function updateCoinBox() { const el = $('coinBox'); if (el) el.innerHTML = `🪙 <b>${getCoins().toLocaleString()}</b> コイン`; }
@@ -1912,6 +1960,10 @@ loadTable(false);
 updatePendingLabel(); sendPending().then(rebuildBook, rebuildBook);   // 送ってから、GitHub の記録で常連の集計を作り直す
 $('btnStats').onclick = showStats;
 $('btnAch').onclick = showAch;
+$('btnMini').onclick = showMini;
+$('btnMiniBack').onclick = () => { if (CH.busy) return; $('mini').classList.add('hidden'); $('start').classList.remove('hidden'); sendPending(); };
+$('chBets').addEventListener('click', (e) => { const b = e.target.closest('[data-chbet]'); if (!b || b.disabled || CH.busy) return; CH.bet = +b.dataset.chbet; renderChohan(); });
+document.querySelectorAll('[data-pickch]').forEach(b => b.onclick = () => playChohan(b.dataset.pickch));
 $('btnAchBack').onclick = () => { $('ach').classList.add('hidden'); $('start').classList.remove('hidden'); };
 updateAchBtn();
 $('btnStatsBack').onclick = () => { $('stats').classList.add('hidden'); $('start').classList.remove('hidden'); };

@@ -523,3 +523,27 @@ body.mode-real #game #score{display:none}
 .pkItem.lock{opacity:.4} .pkItem.used{opacity:.3}
 .pkHint{grid-column:1/-1;margin:8px 4px;font-size:12px;color:var(--muted);text-align:center}
 .pickCard .act{width:100%;margin-top:6px}
+
+/* ミニゲーム：丁半（12/17） */
+.chBody{flex:1;display:flex;flex-direction:column;align-items:center;padding:4px 16px 16px;gap:10px}
+.chRule{margin:4px 0 0;font-size:13px;color:var(--muted);text-align:center} .chRule b{color:var(--gold2)}
+.chStage{position:relative;width:min(80vw,300px);height:190px;border-radius:50%/40%;background:radial-gradient(ellipse at 50% 40%,#3d7a52,#1f4a31 70%,#163824);border:6px solid #5a3b22;box-shadow:inset 0 0 30px rgba(0,0,0,.5),0 8px 24px rgba(0,0,0,.5)}
+.chDice{position:absolute;left:50%;top:52%;transform:translate(-50%,-50%);display:flex;gap:14px}
+.chDice svg{width:58px;height:58px;filter:drop-shadow(0 3px 3px rgba(0,0,0,.45))}
+.chBowl{position:absolute;left:50%;top:50%;width:150px;height:120px;margin:-70px 0 0 -75px;border-radius:50% 50% 46% 46%/62% 62% 38% 38%;
+  background:radial-gradient(ellipse at 40% 30%,#c9a26a,#8a6232 55%,#5a3b1c);border:2px solid #3a2410;box-shadow:0 10px 18px rgba(0,0,0,.55);transition:transform .35s ease,opacity .35s ease}
+.chBowl::after{content:"";position:absolute;inset:14px 18px auto;height:18px;border-radius:50%;border-top:2px solid rgba(255,235,190,.35)}
+.chBowl.shake{animation:chShake .15s ease-in-out infinite alternate}
+.chBowl.open{transform:translate(0,-120px) rotate(-12deg);opacity:0}
+@keyframes chShake{from{transform:translate(-6px,0) rotate(-4deg)}to{transform:translate(6px,0) rotate(4deg)}}
+.chMsg{min-height:42px;margin:0;text-align:center;font-size:15px;line-height:1.45}
+.chMsg .plus,.chHist .plus{color:#7fd18b} .chMsg .minus,.chHist .minus{color:#e07a6e}
+.chBets{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.chBets .on{border-color:var(--gold2);color:var(--gold2);box-shadow:0 0 0 2px rgba(216,178,90,.35)}
+.chBets button:disabled{opacity:.35}
+.chNote{margin:0;font-size:11px;color:var(--muted);text-align:center}
+.chPick{display:flex;gap:12px;width:100%;max-width:340px}
+.chPick .act{flex:1;font:700 26px/1.2 "Hiragino Mincho ProN",serif;padding:14px 0}
+.chPick .act:disabled{opacity:.45}
+.chHist{display:flex;flex-wrap:wrap;gap:6px 10px;justify-content:center;font-size:12px}
+.chDice.hide{visibility:hidden}

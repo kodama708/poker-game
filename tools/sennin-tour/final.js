@@ -1,5 +1,6 @@
 // 育てた仙人たちを、育てるときに使わなかったカードで、同じ条件で測り直して比べる（12/18）
-// 使い方：node final.js <トーナメントの回数> run1.json run2.json run3.json [--top 4] [--workers 数]
+// 使い方：node final.js <トーナメントの回数> run1.json run2.json run3.json [--top 4] [--random 0] [--workers 数]
+//   --random 人数：数字をランダムに決めた人を混ぜる（育てると強くなっているかの確かめ用）
 //   測る人：各ファイルの上位 --top 人（既定 4）と、今の仙人（roster.js の木村）
 //   ① 測る人どうしの卓（毎回ランダムに6人）での賞金の平均
 //   ② 参考：測る人1人＋常連5人（木村以外からランダム）の卓での賞金の平均
@@ -12,6 +13,8 @@ const R = require(path.join(O.repoDir, 'roster.js')).ROSTER;
 const cand = [];
 files.forEach(f => { const S = JSON.parse(fs.readFileSync(path.join(__dirname, f))); S.pop.slice(0, TOP).forEach((p, i) => cand.push({ name: `${f.replace(/\.json$/, '')}の${i + 1}位`, prm: toPrm(p.v), gen: S.gen })); });
 const old = R.find(r => r.id === 'kimura'); if (old) cand.push({ name: '今の仙人', prm: old.prm });
+const { GENES } = require('./genes'); let s1 = 777; const r1 = () => { s1 = (s1 * 1103515245 + 12345) >>> 0; return s1 / 4294967296; };
+for (let k = 0; k < +(O.o.random || 0); k++) cand.push({ name: `ランダム${k + 1}`, prm: toPrm(GENES.map(() => r1())) });
 if (cand.length < 6) { console.error('測る人が6人に足りません（今 ' + cand.length + ' 人）。ファイルを増やすか --top を大きくしてください'); process.exit(1); }
 const regs = R.filter(r => r.id !== 'kimura').map(r => r.id);
 // 乱数は Math.random とは別の決まった列で（何度測っても同じ卓の組み方になるように）

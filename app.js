@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261217143103';
+const APP_VERSION = '20261217143905';
 // iPhone のホーム画面アプリは古い版を覚えていることがあるので、開いたときに新しい版があれば読み直す
 (async () => {
   try {
@@ -236,6 +236,57 @@ function equity(hole, board, nOpp, iters = 300) {
       const v = eval7([rest[o * 2], rest[o * 2 + 1]].concat(fb)).v;
       if (v > me) { lose = true; break; } if (v === me) ties++;
     }
+    if (!lose) win += 1 / (ties + 1);
+  }
+  return win / iters;
+}
+
+// ---- ベットしてきた相手の手を絞って勝率を出す（12/17）----
+// 今までの equity は相手の手をランダムとみていたので、ベットされても勝率が高く出て、CPU がほとんど降りなかった。
+// ここでは「ベットしてくる手」を、今のボードで強い順の上位（＋一部のブラフ）とみて、その中から相手の手を配る。
+// 大きいベットほど上位に絞る。数字は CPU 同士で「ベットされて降りる割合」を測って合わせる（tools/fold-rate.js）
+const BET_READ = { top0: 0.35, topK: 0.20, topMin: 0.15, bluffW: 0.05 };   // CPU 同士で測って、ベットされて降りる割合が人間の目安（4〜5割）に近くなるように合わせた
+const RANK_CACHE = new Map();
+function boardRanks(board, lite) {   // 今のボードで、相手が持ちうる手（2枚）を全部並べて強さの順位（0＝一番弱い〜1＝一番強い）をつける
+  // lite：採点のシミュレーションの中では、全部（約1000通り）ではなく 1/4 だけ使って軽くする
+  const key = (lite ? 'L' : '') + board.map(c => c.r * 4 + c.s).join(',');
+  let r = RANK_CACHE.get(key); if (r) return r;
+  const used = new Set(board.map(c => c.r * 4 + c.s)), rest = [];
+  for (let k = 0; k < 52; k++) if (!used.has(k)) rest.push(k);
+  const list = [];
+  for (let i = 0; i < rest.length; i++) for (let j = i + 1; j < rest.length; j++) {
+    if (lite && Math.random() >= 0.25) continue;
+    const a = { r: (rest[i] >> 2), s: rest[i] & 3 }, b = { r: (rest[j] >> 2), s: rest[j] & 3 };
+    list.push({ a: rest[i], b: rest[j], v: eval7([a, b].concat(board)).v });
+  }
+  list.sort((x, y) => x.v - y.v);
+  for (let i = 0; i < list.length;) { let j = i; while (j < list.length && list[j].v === list[i].v) j++; const pct = (i + j - 1) / 2 / (list.length - 1); for (let k = i; k < j; k++) list[k].pct = pct; i = j; }
+  if (RANK_CACHE.size > 200) RANK_CACHE.clear();
+  RANK_CACHE.set(key, list); return list;
+}
+function equityVsBet(hole, board, nOpp, betRatio, iters = 300) {
+  const top = clamp(BET_READ.top0 - BET_READ.topK * betRatio, BET_READ.topMin, BET_READ.top0);
+  const mine = new Set(hole.map(c => c.r * 4 + c.s));
+  const list = boardRanks(board, iters < 100).filter(x => !mine.has(x.a) && !mine.has(x.b));
+  const cum = []; let sum = 0;
+  for (const x of list) { sum += x.pct >= 1 - top ? 1 : BET_READ.bluffW; cum.push(sum); }
+  const used = new Set([...hole, ...board].map(c => c.r * 4 + c.s));
+  const restAll = []; for (let k = 0; k < 52; k++) if (!used.has(k)) restAll.push(k);
+  let win = 0;
+  for (let it = 0; it < iters; it++) {
+    // ベットしてきた人の手を、重みつきで1つ選ぶ
+    let x = Math.random() * sum, lo = 0, hi = cum.length - 1;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (cum[m] < x) lo = m + 1; else hi = m; }
+    const bh = list[lo];
+    const rest = restAll.filter(k => k !== bh.a && k !== bh.b).map(k => ({ r: k >> 2, s: k & 3 }));
+    const need = (nOpp - 1) * 2 + (5 - board.length);
+    for (let i = 0; i < need; i++) { const j = i + Math.floor(Math.random() * (rest.length - i)); [rest[i], rest[j]] = [rest[j], rest[i]]; }
+    const fb = board.concat(rest.slice((nOpp - 1) * 2, need));
+    const me = eval7(hole.concat(fb)).v;
+    const opps = [[{ r: bh.a >> 2, s: bh.a & 3 }, { r: bh.b >> 2, s: bh.b & 3 }]];
+    for (let o = 0; o < nOpp - 1; o++) opps.push([rest[o * 2], rest[o * 2 + 1]]);
+    let ties = 0, lose = false;
+    for (const h of opps) { const v = eval7(h.concat(fb)).v; if (v > me) { lose = true; break; } if (v === me) ties++; }
     if (!lose) win += 1 / (ties + 1);
   }
   return win / iters;
@@ -1195,10 +1246,10 @@ function betFraction(P) {
 function cpuPostflop(p) {
   const P = p.prm, toCall = T.currentBet - p.bet;
   const nOpp = inHand().length - 1;
-  const eq = equity(p.cards, T.board, nOpp, T.eqIters || 250);
-  const pot = potTotal();
   // 仙人（遺伝的アルゴリズムで育てた人）だけは、判断の数字を遺伝子 P.g から使う。ほかの人は今までの式のまま（12/17）
   const g = P.g || null;
+  const eq = (toCall <= 0 || g) ? equity(p.cards, T.board, nOpp, T.eqIters || 250) : null;   // ベットを受けた仙人以外は下の equityVsBet を使う
+  const pot = potTotal();
   const sizeOf = (k) => g ? [1 / 3, 1 / 2, 2 / 3, 1][clamp(Math.round(k * 3 + rnd(-0.4, 0.4)), 0, 3)] : betFraction(P);
   if (toCall <= 0) {
     const valueTh = g ? g.valueTh : 0.75 - P.agg / 400;              // 0.5〜0.75
@@ -1209,9 +1260,11 @@ function cpuPostflop(p) {
     if (Math.random() < bluffP) return { kind: 'raise', to: legalRaiseTo(p, Math.max(BB, pot * (g ? sizeOf(g.sizeBluff) : frac))) };
     return { kind: 'call' };                          // チェック
   }
+  // ベットを受けたとき：仙人以外は、ベットしてきた相手の手を絞った勝率で考える（12/17）
+  const eqB = g ? eq : equityVsBet(p.cards, T.board, nOpp, toCall / Math.max(1, pot - toCall), T.eqIters || 250);
   const odds = toCall / (pot + toCall);
   let need = odds * (g ? g.callMul * (T.street === 3 ? g.riverMul : 1) : 1.2 - P.stick / 125);   // 粘り強いほど低い勝率でもついていく
-  const eqF = g ? eq - g.betDisc * toCall / pot : eq;   // 賭けてきた相手の手は、ランダムより強いとみなして割り引く（仙人だけ）
+  const eqF = g ? eq - g.betDisc * toCall / pot : eqB;   // 賭けてきた相手の手は、ランダムより強いとみなす（仙人は育てた割引、ほかは手を絞った勝率）
   const frac = sizeOf(g ? g.sizeRaise : 0);
   const raiseTo = legalRaiseTo(p, T.currentBet + (pot + toCall) * frac);
   if (raiseTo && eqF > (g ? g.raiseEq : 0.8 - P.agg / 500) && Math.random() < (g ? g.raiseProb : P.agg / 120)) return { kind: 'raise', to: raiseTo };

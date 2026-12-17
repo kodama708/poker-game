@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261217144622';
+const APP_VERSION = '20261217162807';
 // iPhone のホーム画面アプリは古い版を覚えていることがあるので、開いたときに新しい版があれば読み直す
 (async () => {
   try {
@@ -94,7 +94,8 @@ const $ = (id) => document.getElementById(id);
 const rnd = (a, b) => a + Math.random() * (b - a);
 const rndInt = (a, b) => Math.floor(rnd(a, b + 1));
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
-const fmtBB = (c) => { const v = Math.round(c / BB * 10) / 10; return (Number.isInteger(v) ? v : v.toFixed(1)); };
+const fmtBB = (c) => { const v = Math.round(c / BB * 10) / 10; return (Number.isInteger(v) ? v : v.toFixed(1)); };   // 分析・採点用（BB 単位）
+const fmtC = (c) => Math.round(c).toLocaleString('ja-JP');   // 卓の画面はチップの枚数で出す（12/17。BB 単位だとブラインドが上がっても最低の賭け金が 1 のままで分かりにくいため）
 const round50 = (c) => Math.round(c / 50) * 50;
 
 // =========================================================
@@ -481,7 +482,7 @@ function doAction(p, kind, raiseTo) {
       G.currentBet = raiseTo;
       for (const o of G.players) if (o !== p && canAct(o)) o.acted = false;
     }
-    p.last = p.allIn ? 'オールイン' : (wasBet ? 'ベット' : 'レイズ') + ' ' + fmtBB(raiseTo);
+    p.last = p.allIn ? 'オールイン' : (wasBet ? 'ベット' : 'レイズ') + ' ' + fmtC(raiseTo);
     if (G.street === 0) G.potOpened = true;
   }
   if (G.street === 0 && kind !== 'fold' && !(kind === 'call' && toCall <= 0)) G.preActs.push({ id: p.id, kind });
@@ -553,7 +554,7 @@ function finishByFoldNow() {
   const w = inHand()[0];
   const pot = potTotal();
   w.stack += pot; w.win = pot;
-  endHand(`${w.human ? 'あなた' : posOf(w.id)} が ${fmtBB(pot)}BB を獲得（ほかの全員がフォールド）`);
+  endHand(`${w.human ? 'あなた' : posOf(w.id)} が ${fmtC(pot)} を獲得（ほかの全員がフォールド）`);
 }
 
 function showdown() {
@@ -581,7 +582,7 @@ function showdown() {
   }
   const ws = G.players.filter(p => p.win > 0);
   setSdFocus(ws[0].id);   // 最初は勝った人の役の5枚を光らせる。対決表の行を押すと切り替わる（12/17）
-  const txt = ws.map(w => `${w.human ? 'あなた' : posOf(w.id)}（${HAND_NAMES[w.res.cat]}）+${fmtBB(w.win)}BB`).join('、');
+  const txt = ws.map(w => `${w.human ? 'あなた' : posOf(w.id)}（${HAND_NAMES[w.res.cat]}）+${fmtC(w.win)}`).join('、');
   endHand('ショーダウン：' + txt);
 }
 
@@ -1495,8 +1496,8 @@ function evalOptions(snap) {
     const minTo = snap.currentBet + snap.minRaise, maxTo = me.bet + me.stack;
     const to = clamp(round50(std), Math.min(minTo, maxTo), maxTo);
     const lab = snap.currentBet === 0 ? 'ベット' : 'レイズ';
-    opts.push({ kind: 'raise', to, label: `${lab} ${fmtBB(to)}` });
-    if (snap.chosen.kind === 'raise' && snap.chosen.to !== to) opts.push({ kind: 'raise', to: snap.chosen.to, label: `${lab} ${fmtBB(snap.chosen.to)}` });
+    opts.push({ kind: 'raise', to, label: `${lab} ${fmtC(to)}` });
+    if (snap.chosen.kind === 'raise' && snap.chosen.to !== to) opts.push({ kind: 'raise', to: snap.chosen.to, label: `${lab} ${fmtC(snap.chosen.to)}` });
   }
   return opts;
 }
@@ -1667,9 +1668,9 @@ function showControls() {
   $('mainBtns').classList.remove('hidden'); $('afterBtns').classList.add('hidden');
   $('raisePanel').classList.add('hidden');
   $('bFold').disabled = toCall <= 0; $('bCall').disabled = false;
-  const after = fmtBB(potTotal() + Math.min(toCall, me.stack));
-  $('bCall').innerHTML = toCall <= 0 ? 'チェック' : (toCall >= me.stack ? `オールイン ${fmtBB(me.stack + me.bet)}` : `コール ${fmtBB(toCall)}`) +
-    (toCall > 0 ? `<small>合計 ${after}BB</small>` : '');
+  const after = fmtC(potTotal() + Math.min(toCall, me.stack));
+  $('bCall').innerHTML = toCall <= 0 ? 'チェック' : (toCall >= me.stack ? `オールイン ${fmtC(me.stack + me.bet)}` : `コール ${fmtC(toCall)}`) +
+    (toCall > 0 ? `<small>合計 ${after}</small>` : '');
   const canRaise = me.bet + me.stack > G.currentBet;
   $('bRaise').disabled = !canRaise;
   $('bRaise').textContent = G.currentBet === 0 ? 'ベット' : 'レイズ';
@@ -1687,7 +1688,7 @@ function raiseOptions() {
   const me = G.players[ME], pot = potTotal(), toCall = G.currentBet - me.bet;
   const opts = [];
   if (G.street === 0) {
-    if (G.currentBet <= BB) [2, 2.5, 3, 4].forEach(x => opts.push({ label: x + 'BB', to: BB * x }));
+    if (G.currentBet <= BB) [2, 2.5, 3, 4].forEach(x => opts.push({ label: '×' + x, to: BB * x }));   // 今の賭け金（＝ビッグブラインド）の何倍か
     else [3, 4].forEach(x => opts.push({ label: '×' + x, to: G.currentBet * x }));
   } else {
     [[1 / 3, '1/3'], [1 / 2, '1/2'], [2 / 3, '2/3'], [1, 'ポット']].forEach(([f, l]) =>
@@ -1709,8 +1710,7 @@ function openRaise() {
   const box = $('raiseChoices'); box.innerHTML = '';
   out.forEach(o => {
     const b = document.createElement('button');
-    b.innerHTML = o.label === 'オールイン' ? `オールイン<small>${fmtBB(o.to)}BB</small>` :
-      (/BB$/.test(o.label) ? `${o.label}<small>&nbsp;</small>` : `${o.label}<small>${fmtBB(o.to)}BB</small>`);
+    b.innerHTML = `${o.label}<small>${fmtC(o.to)}</small>`;
     b.dataset.to = o.to;
     b.onclick = () => setRaise(o.to);
     box.appendChild(b);
@@ -1723,7 +1723,7 @@ function setRaise(to) {
   raiseState.to = clamp(round50(to), raiseState.minTo, raiseState.maxTo);
   if (to >= raiseState.maxTo) raiseState.to = raiseState.maxTo;
   $('rSlider').value = raiseState.to;
-  $('rAmt').textContent = (raiseState.to === raiseState.maxTo ? 'オールイン ' : '') + fmtBB(raiseState.to) + 'BB';
+  $('rAmt').textContent = (raiseState.to === raiseState.maxTo ? 'オールイン ' : '') + fmtC(raiseState.to);
   [...$('raiseChoices').children].forEach(b => b.classList.toggle('sel', +b.dataset.to === raiseState.to));
 }
 
@@ -1777,7 +1777,7 @@ function humanAct(kind, to) {
 // =========================================================
 // 席の位置（自分から時計回り、%）。自分は左下、真ん中の下は自分の手札の場所
 const SEAT_XY = [[19, 88], [12, 43], [12, 20], [50, 12.5], [88, 20], [88, 43]];   // 常連の顔が手札で隠れすぎないように、手札を下へずらしたぶん席を調整（12/17）   // 上の席を少し下げた（12/17、吹き出しがヘッダーに当たらないように）
-const BET_XY  = [[35, 76], [29, 36], [29, 24], [50, 29], [71, 24], [71, 36]];   // 上の席は手札を大きくしたので、チップを少し下げた（12/17）
+const BET_XY  = [[35, 76], [29, 31], [29, 22], [50, 29], [71, 22], [71, 31]];   // チップの枚数で出すと数字が長くなるので、横の席のチップを名札から少し離した（12/17）
 const BTN_XY  = [[31, 81], [24, 37], [24, 14], [64, 8], [76, 14], [76, 37]];
 
 // ---------- アニメーション（12/17、テンポ重視：1つ 0.2〜0.3 秒） ----------
@@ -1858,18 +1858,18 @@ function render() {
     if (!p.human) {   // 常連は顔の絵。名前と持ち点は、丸の上の札に出す
       html += `<div class="${cls} face" data-who="${p.who}" style="left:${x}%;top:${y}%">
       <div class="faceImg">${faceOf(p.who)}</div>
-      ${(G.handOver && p.win > 0) ? `<div class="bubble win a-pop" style="${anim(`w${hn}-${i}`, 250, 200) || ''}">勝ち ＋${fmtBB(p.win)}</div>` : (p.last ? `<div class="bubble a-pop" style="${anim(`u${hn}-${i}-${p.actN}-${p.last}`, 0, 200) || 'animation:none'}">${p.last}</div>` : '')}
-      <div class="plate"><span class="pn">${posOf(i)}</span>${p.name}<b>${fmtBB(p.stack)}</b></div>
+      ${(G.handOver && p.win > 0) ? `<div class="bubble win a-pop" style="${anim(`w${hn}-${i}`, 250, 200) || ''}">勝ち ＋${fmtC(p.win)}</div>` : (p.last ? `<div class="bubble a-pop" style="${anim(`u${hn}-${i}-${p.actN}-${p.last}`, 0, 200) || 'animation:none'}">${p.last}</div>` : '')}
+      <div class="plate"><span class="pn">${posOf(i)}</span>${p.name}<b>${fmtC(p.stack)}</b></div>
       ${G.showType ? `<div class="typ">${p.type === '仙人' ? '？' : p.type}</div>` : ''}
       ${mini}${muck}</div>`;
     } else
     html += `<div class="${cls}" style="left:${x}%;top:${y}%">
-      ${(G.handOver && p.win > 0) ? `<div class="bubble win a-pop" style="${anim(`w${hn}-${i}`, 250, 200) || ''}">勝ち ＋${fmtBB(p.win)}</div>` : (p.last ? `<div class="bubble a-pop" style="${anim(`u${hn}-${i}-${p.actN}-${p.last}`, 0, 200) || 'animation:none'}">${p.last}</div>` : '')}
+      ${(G.handOver && p.win > 0) ? `<div class="bubble win a-pop" style="${anim(`w${hn}-${i}`, 250, 200) || ''}">勝ち ＋${fmtC(p.win)}</div>` : (p.last ? `<div class="bubble a-pop" style="${anim(`u${hn}-${i}-${p.actN}-${p.last}`, 0, 200) || 'animation:none'}">${p.last}</div>` : '')}
       <div class="pos">${posOf(i)}</div>
-      <div class="stk">${fmtBB(p.stack)}</div>
+      <div class="stk">${fmtC(p.stack)}</div>
       ${!p.human && G.showType ? `<div class="typ">${p.type}</div>` : (p.human ? '<div class="typ">あなた</div>' : '')}
       ${mini}${muck}</div>`;
-    if (p.bet > 0) { const [bx, by] = BET_XY[k]; html += `<div class="betchip" style="left:${bx}%;top:${by}%">${chipStack(p.bet)}<b>${fmtBB(p.bet)}</b></div>`; }
+    if (p.bet > 0) { const [bx, by] = BET_XY[k]; html += `<div class="betchip" style="left:${bx}%;top:${by}%">${chipStack(p.bet)}<b>${fmtC(p.bet)}</b></div>`; }
     if (i === G.button) { const [dx, dy] = BTN_XY[k]; html += `<div class="dealer" style="left:${dx}%;top:${dy}%">D</div>`; }
   });
   const cp = collectedPot();
@@ -1880,15 +1880,15 @@ function render() {
     const rows = live.map(p => `<div class="sdrow ${p.win > 0 ? 'won' : ''} ${p.id === G.sdFocus ? 'focus' : ''}" data-sd="${p.id}">` +
       `<span class="sdwho">${p.human ? 'あなた' : posOf(p.id)}</span>` +
       `<span class="sdcards">${p.cards.map(c => cardHTML(c)).join('')}</span>` +
-      `<span class="sdres"><b>${HAND_NAMES[p.res.cat]}</b><small>${p.win > 0 ? '勝ち ＋' + fmtBB(p.win) + 'BB' : '負け'}</small></span></div>`).join('');
+      `<span class="sdres"><b>${HAND_NAMES[p.res.cat]}</b><small>${p.win > 0 ? '勝ち ＋' + fmtC(p.win) : '負け'}</small></span></div>`).join('');
     const nShown = live.filter(p => !p.human).length;
     html += `<div class="sdBox a-fade ${live.length > 3 ? 'many' : ''}" style="${anim(`sd${hn}`, 150 + nShown * 120, 200) || 'animation:none'}">${rows}<div class="sdhint">行を押すと、その人の役の5枚が光ります</div></div>`;
   } else if (winners.length) {
     const rows = winners.map(w => `<div class="wrow"><b>${w.human ? 'あなた' : posOf(w.id)} の勝ち</b>` +
-      `<span>${w.res && G.street === 4 ? HAND_NAMES[w.res.cat] + '　' : ''}＋${fmtBB(w.win)}BB</span></div>`).join('');
+      `<span>${w.res && G.street === 4 ? HAND_NAMES[w.res.cat] + '　' : ''}＋${fmtC(w.win)}</span></div>`).join('');
     html += `<div class="potBox result">${chipStack(winners.reduce((a, w) => a + w.win, 0), true)}<div>${rows}</div></div>`;
   } else {
-    html += `<div class="potBox">${cp > 0 ? chipStack(cp, true) : ''}<div><small>ポット</small><b>${fmtBB(cp)}</b></div></div>`;
+    html += `<div class="potBox">${cp > 0 ? chipStack(cp, true) : ''}<div><small>ポット</small><b>${fmtC(cp)}</b></div></div>`;
   }
   // C：真ん中のチップが、勝った人の席へ滑っていく
   winners.forEach(w => {

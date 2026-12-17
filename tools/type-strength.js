@@ -2,7 +2,7 @@
 // 100 ハンドあたり何 BB 勝ったかを数える。自分の席にも常連をランダムに座らせる
 const fs=require('fs'),vm=require('vm'),path=require('path');
 const app=process.argv[2], dir=path.dirname(app); const N=+(process.argv[4]||5000); const seed=+(process.argv[5]||1);
-const code=['faces.js','roster.js','app.js'].map(n=>fs.readFileSync(path.join(dir,n),'utf8')).join('\n');
+const code=['faces.js','roster.js','reads.js','app.js'].map(n=>fs.readFileSync(path.join(dir,n),'utf8')).join('\n');
 const table=fs.readFileSync(process.argv[3],'utf8');
 const el=()=>({classList:{add(){},remove(){},toggle(){}},style:{},innerHTML:'',textContent:'',children:[],appendChild(){},addEventListener(){},click(){},dataset:{}});
 const q=[];const ctx={console,Math,Set,Array,Object,Number,JSON,Date,Uint8Array,performance:{now:()=>Date.now()},matchMedia:()=>({matches:true}),document:{body:{classList:{toggle(){}}},getElementById:()=>el(),querySelectorAll:()=>[],createElement:el},setTimeout:(f)=>{q.push(f);return 1},fetch:()=>Promise.reject(),localStorage:{getItem(){return null},setItem(){},removeItem(){}}};

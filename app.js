@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261217035931';
+const APP_VERSION = '20261217143103';
 // iPhone のホーム画面アプリは古い版を覚えていることがあるので、開いたときに新しい版があれば読み直す
 (async () => {
   try {
@@ -313,6 +313,7 @@ function startGame(mode, tbl = 0) {
   G.players = Array.from({ length: NSEAT }, (_, i) => newPlayer(i));
   seatRegulars(mode === 'real' ? TABLES[G.table] : TABLES[0]);
   G.button = rndInt(0, NSEAT - 1);
+  G.reads = typeof readsNew === 'function' ? readsNew() : null;   // 相手のクセを数える（席ごと・卓ごとにゼロから。reads.js。読み込まない測定用の道具では数えない）
   G.tourId = mode === 'real' ? Date.now().toString(36) : null; G.maxStack = START_STACK; G.tourOver = false; G.tourHists = [];
   $('endBox').classList.add('hidden');
   $('start').classList.add('hidden'); $('game').classList.remove('hidden'); G.rankRes = null;
@@ -858,6 +859,7 @@ function recordHand() {
     heroWent: G.players[ME].folded ? 'fold' : (G.street === 4 ? 'showdown' : 'won'),
     handNames: G.street === 4 ? Object.fromEntries(G.players.filter(p => p.res && !p.folded).map(p => [p.id, HAND_NAMES[p.res.cat]])) : undefined,
   };
+  if (G.reads) try { readsAdd(G.reads, h); } catch (e) { }
   try { bookAfterHand(h); } catch (e) { }
   later(() => { try { const hs = localHands(); if (!hs.some(x => x.id === h.id)) hs.push(h); updateAch(hs, false); } catch (e) { } }, 50);
   if (!h.evalRunning) queueHist(h);

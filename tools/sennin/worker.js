@@ -1,7 +1,7 @@
 // 遺伝的アルゴリズムの「戦わせる」役（1つのプロセス）。候補の遺伝子を受け取り、決まった配り方で打たせて 100 ハンドあたりの勝ち（BB）を返す
 const fs=require('fs'),vm=require('vm'),path=require('path');
 const dir=process.argv[2], tablePath=process.argv[3];
-const code=['faces.js','roster.js','app.js'].map(n=>fs.readFileSync(path.join(dir,n),'utf8')).join('\n');
+const code=['faces.js','roster.js','reads.js','app.js'].map(n=>fs.readFileSync(path.join(dir,n),'utf8')).join('\n');
 const el=()=>({classList:{add(){},remove(){},toggle(){}},style:{},innerHTML:'',textContent:'',children:[],appendChild(){},addEventListener(){},click(){},dataset:{}});
 let rs=1; const rnd=()=>{ rs^=rs<<13; rs>>>=0; rs^=rs>>>17; rs^=rs<<5; rs>>>=0; return rs/4294967296; };
 const M=Object.create(Math); M.random=rnd;

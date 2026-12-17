@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="manifest" href="manifest.json">
 <title>ポーカー</title>
-<link rel="stylesheet" href="style.css?v=20261217143905">
+<link rel="stylesheet" href="style.css?v=20261217144622">
 </head>
 <body>
 
@@ -116,11 +116,17 @@
 </section>
 
 <!-- 卓を選ぶ -->
+<div id="pickBox" class="hidden"><div class="tableCard pickCard"><h3>相手を選ぶ</h3>
+  <p class="pkNote">席1〜5（あなたの次に行動する人から順）</p>
+  <div id="pickSeats"></div>
+  <div class="pkBtns"><button id="pickRand" class="ghost pill">全部ランダム</button><button id="pickLast" class="ghost pill">前回と同じ</button></div>
+  <div id="pickList"></div>
+  <button id="pickGo" class="act call">この相手で始める</button><button id="pickClose" class="act fold">やめる</button></div></div>
 <div id="tableBox" class="hidden"><div class="tableCard"><h3>卓を選ぶ</h3><div id="tableList"></div><button id="tableClose" class="act fold">やめる</button></div></div>
 <div id="toast" class="hidden"></div>
-<script src="faces.js?v=20261217143905"></script>
-<script src="roster.js?v=20261217143905"></script>
-<script src="reads.js?v=20261217143905"></script>
-<script src="app.js?v=20261217143905"></script>
+<script src="faces.js?v=20261217144622"></script>
+<script src="roster.js?v=20261217144622"></script>
+<script src="reads.js?v=20261217144622"></script>
+<script src="app.js?v=20261217144622"></script>
 </body>
 </html>

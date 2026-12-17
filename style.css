@@ -504,3 +504,22 @@ body.mode-real #game #score{display:none}
 .tbl b{display:block;font-size:17px;color:var(--gold2)} .tbl span{font-size:13px;color:var(--text)} .tbl small{display:block;font-size:11px;color:var(--muted);margin-top:2px}
 .tbl.lock{opacity:.45} .tbl s{color:var(--muted)}
 .tableCard .act{width:100%}
+
+/* 練習モードの相手を選ぶ（12/17） */
+#pickBox{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(5,4,3,.72);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+.pickCard{width:min(94vw,380px);max-height:92vh;display:flex;flex-direction:column}
+.pkNote{margin:-4px 0 8px;text-align:center;font-size:11px;color:var(--muted)}
+#pickSeats{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.pkSeat,.pkItem{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;border-radius:12px;background:linear-gradient(#2c221a,#1a140f);border:1px solid rgba(216,178,90,.35);color:var(--text)}
+.pkSeat.on{border-color:var(--gold2);box-shadow:0 0 0 2px rgba(216,178,90,.45)}
+.pkSeat b,.pkItem b{font-size:13px;color:var(--gold2);font-weight:700}
+.pkItem small{font-size:10px;color:var(--muted);line-height:1.2;text-align:center}
+.pkFace{width:44px;height:44px;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.pkFace svg{width:100%;height:100%}
+.pkRand{background:#2a2018;border:1px dashed rgba(216,178,90,.5);font-size:20px;color:var(--muted)}
+.pkBtns{display:flex;gap:8px;justify-content:center;margin:8px 0}
+.pkBtns button:disabled{opacity:.4}
+#pickList{flex:1;min-height:0;overflow-y:auto;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:10px;align-content:start}
+.pkItem.lock{opacity:.4} .pkItem.used{opacity:.3}
+.pkHint{grid-column:1/-1;margin:8px 4px;font-size:12px;color:var(--muted);text-align:center}
+.pickCard .act{width:100%;margin-top:6px}

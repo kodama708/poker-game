@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261217143905';
+const APP_VERSION = '20261217144622';
 // iPhone のホーム画面アプリは古い版を覚えていることがあるので、開いたときに新しい版があれば読み直す
 (async () => {
   try {
@@ -311,13 +311,18 @@ function newPlayer(i) {
 // ---- 常連（12/17）：16 人から5人を選んで座らせる。性格の数字は人ごとに固定で、毎回少しだけ揺れる ----
 // 仙人が座る確率：あなたの段級位が上がるほど高い（10級 3% → 初段 13% → 九段 28%）
 const senninRate = (idx) => 0.03 + 0.25 * Math.pow(idx / 18, 1.5);
-function seatRegulars(table) {
+function seatRegulars(table, picks) {
+  // picks：練習モードで自分で選んだ相手（席1〜5の順に id か null。null はランダム）。選んだ人はその席に座り、残りをランダムで埋める（12/17）
+  picks = picks || [];
+  const picked = new Set(picks.filter(Boolean));
   const sennin = ROSTER.find(r => r.type === '仙人');
-  // 卓の重みで5人を選ぶ（重いほど選ばれやすい。同じ人は1回だけ）
-  const left = ROSTER.filter(r => r !== sennin && (table ? table.weight(r) : 1) > 0), pool = [];
-  while (pool.length < 5 && left.length) { const w = left.map(r => table ? table.weight(r) : 1), tot = w.reduce((a, b) => a + b); let x = Math.random() * tot, i = 0; while ((x -= w[i]) > 0) i++; pool.push(left.splice(Math.min(i, left.length - 1), 1)[0]); }
-  if (sennin && Math.random() < senninRate(getRank().idx)) pool.splice(rndInt(0, 4), 0, sennin);
-  let k = 0; for (const p of G.players) if (!p.human) setRegular(p, pool[k++]);
+  const need = 5 - picked.size;
+  // 卓の重みで、空いている席の分だけ選ぶ（重いほど選ばれやすい。同じ人は1回だけ）
+  const left = ROSTER.filter(r => r !== sennin && !picked.has(r.id) && (table ? table.weight(r) : 1) > 0), pool = [];
+  while (pool.length < need && left.length) { const w = left.map(r => table ? table.weight(r) : 1), tot = w.reduce((a, b) => a + b); let x = Math.random() * tot, i = 0; while ((x -= w[i]) > 0) i++; pool.push(left.splice(Math.min(i, left.length - 1), 1)[0]); }
+  if (sennin && need > 0 && !picked.has(sennin.id) && Math.random() < senninRate(getRank().idx)) pool.splice(rndInt(0, pool.length - 1), 1, sennin);
+  let k = 0, s = 0;
+  for (const p of G.players) if (!p.human) { const id = picks[s++]; setRegular(p, id ? ROSTER.find(r => r.id === id) : pool[k++]); }
 }
 function setRegular(p, r) {
   p.who = r.id; p.name = r.name; p.type = r.type;
@@ -354,7 +359,7 @@ function newDeck() {
   return d;
 }
 
-function startGame(mode, tbl = 0) {
+function startGame(mode, tbl = 0, picks = null) {
   if (mode === 'real') {   // 参加費を払う（足りなければ初級卓だけ無料で、賞金は半分）
     const t = TABLES[tbl], free = getCoins() < t.fee;
     G.table = tbl; G.tableFree = free; if (!free) setCoins(getCoins() - t.fee);
@@ -362,7 +367,7 @@ function startGame(mode, tbl = 0) {
   G.token++; G.mode = mode; G.showType = false; updateTypeBtn(); G.handNo = 0;
   document.body.classList.toggle('mode-real', mode === 'real');   // トーナメントは採点の欄を出さない
   G.players = Array.from({ length: NSEAT }, (_, i) => newPlayer(i));
-  seatRegulars(mode === 'real' ? TABLES[G.table] : TABLES[0]);
+  seatRegulars(mode === 'real' ? TABLES[G.table] : TABLES[0], mode === 'real' ? null : picks);
   G.button = rndInt(0, NSEAT - 1);
   G.reads = typeof readsNew === 'function' ? readsNew() : null;   // 相手のクセを数える（席ごと・卓ごとにゼロから。reads.js。読み込まない測定用の道具では数えない）
   G.tourId = mode === 'real' ? Date.now().toString(36) : null; G.maxStack = START_STACK; G.tourOver = false; G.tourHists = [];
@@ -738,6 +743,34 @@ function coinsFrom(hands, got) {   // hands：古い順
 function getCoins() { const v = +lsGet(LS_COINS); return isFinite(v) && lsGet(LS_COINS) !== null ? v : START_COINS; }
 function setCoins(v) { lsSet(LS_COINS, String(v)); updateCoinBox(); }
 function updateCoinBox() { const el = $('coinBox'); if (el) el.innerHTML = `🪙 <b>${getCoins().toLocaleString()}</b> コイン`; }
+// ---- 練習モードの相手を選ぶ（12/17）：二つ名がついた人だけ指名できる。指名しない席はランダム ----
+const LS_PICK = 'pokerPick';
+const PK = { picks: [null, null, null, null, null], slot: null };
+function getLastPick() { try { const a = JSON.parse(lsGet(LS_PICK) || 'null'); return Array.isArray(a) && a.length === 5 ? a : null; } catch (e) { return null; } }
+function showPicker() { PK.picks = [null, null, null, null, null]; PK.slot = null; renderPicker(); $('pickBox').classList.remove('hidden'); }
+function renderPicker() {
+  const book = getBook();
+  $('pickSeats').innerHTML = PK.picks.map((id, i) => {
+    const r = id && ROSTER.find(x => x.id === id), b = id && book[id];
+    return `<button class="pkSeat ${PK.slot === i ? 'on' : ''}" data-slot="${i}">${r ? `<span class="pkFace">${faceOf(r.id)}</span><b>${r.name}</b>` : '<span class="pkFace pkRand">？</span><b>ランダム</b>'}</button>`;
+  }).join('');
+  const last = getLastPick();
+  $('pickLast').disabled = !last || !last.some(Boolean);
+  if (PK.slot === null) { $('pickList').innerHTML = '<p class="pkHint">席をタップすると、その席に座る人を選べます。選ばなかった席はランダムです</p>'; return; }
+  const items = ROSTER.map(r => {
+    const b = book[r.id] || { hands: 0 }, open = !!b.nick, used = PK.picks.includes(r.id) && PK.picks[PK.slot] !== r.id;
+    if (open) return `<button class="pkItem ${used ? 'used' : ''}" data-pick="${r.id}" ${used ? 'disabled' : ''}><span class="pkFace">${faceOf(r.id)}</span><b>${r.name}</b><small>${b.nick}${r.name}</small></button>`;
+    if (b.hands > 0) return `<button class="pkItem lock" disabled><span class="pkFace">${faceOf(r.id)}</span><b>${r.name}</b><small>あと ${Math.max(0, NICK_AT - b.hands)} ハンド</small></button>`;
+    return '<button class="pkItem lock" disabled><span class="pkFace pkRand">？</span><b>？？</b><small>未対戦</small></button>';
+  });
+  $('pickList').innerHTML = `<button class="pkItem" data-pick=""><span class="pkFace pkRand">？</span><b>ランダム</b><small>&nbsp;</small></button>` + items.join('');
+}
+function startPicked() {
+  lsSet(LS_PICK, JSON.stringify(PK.picks));
+  $('pickBox').classList.add('hidden');
+  startGame('practice', 0, PK.picks.slice());
+}
+
 function showTables() {
   const rank = getRank().idx, coins = getCoins();
   $('tableList').innerHTML = TABLES.map((t, i) => {
@@ -1883,7 +1916,13 @@ $('btnAchBack').onclick = () => { $('ach').classList.add('hidden'); $('start').c
 updateAchBtn();
 $('btnStatsBack').onclick = () => { $('stats').classList.add('hidden'); $('start').classList.remove('hidden'); };
 document.querySelectorAll('[data-sf]').forEach(b => b.onclick = () => { G.statsFilter = b.dataset.sf; renderStats(); });
-document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => b.dataset.mode === 'real' ? showTables() : startGame(b.dataset.mode));
+document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => b.dataset.mode === 'real' ? showTables() : showPicker());
+$('pickSeats').addEventListener('click', (e) => { const b = e.target.closest('[data-slot]'); if (!b) return; const i = +b.dataset.slot; PK.slot = PK.slot === i ? null : i; renderPicker(); });
+$('pickList').addEventListener('click', (e) => { const b = e.target.closest('[data-pick]'); if (!b || b.disabled || PK.slot === null) return; PK.picks[PK.slot] = b.dataset.pick || null; PK.slot = null; renderPicker(); });
+$('pickRand').onclick = () => { PK.picks = [null, null, null, null, null]; PK.slot = null; renderPicker(); };
+$('pickLast').onclick = () => { const a = getLastPick(), book = getBook(); if (!a) return; PK.picks = a.map(id => id && book[id] && book[id].nick ? id : null); PK.slot = null; renderPicker(); };
+$('pickGo').onclick = startPicked;
+$('pickClose').onclick = () => $('pickBox').classList.add('hidden');
 $('tableList').addEventListener('click', (e) => { const b = e.target.closest('[data-tbl]'); if (!b || b.disabled) return; $('tableBox').classList.add('hidden'); startGame('real', +b.dataset.tbl); });
 $('tableClose').onclick = () => $('tableBox').classList.add('hidden');
 updateCoinBox();

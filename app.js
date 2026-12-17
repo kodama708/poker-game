@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261218075510';
+const APP_VERSION = '20261218080244';
 // iPhone のホーム画面アプリは古い版を覚えていることがあるので、開いたときに新しい版があれば読み直す
 (async () => {
   try {
@@ -1448,7 +1448,7 @@ function cpuPostflop(p) {
     const betP = g ? g.betProb : 0.5 + P.agg / 200;
     const bluffP = g ? g.bluffBet / Math.max(1, nOpp - 0.5) : P.bluff / 300 / Math.max(1, nOpp - 0.5);
     const frac = sizeOf(g ? g.sizeBet : 0);
-    const bluffTo = () => legalRaiseTo(p, Math.max(BB, pot * (g ? sizeOf(g.sizeBluff) : frac)));
+    const bluffTo = () => legalRaiseTo(p, Math.max(BB, pot * (g && g.sizeBluff !== undefined ? sizeOf(g.sizeBluff) : frac)));   // ブラフ用の額を持たない仙人（12/18〜）は本気と同じ額（額で手が読めないように）
     if (eq > valueTh && Math.random() < Math.min(1, betP * pm)) return { kind: 'raise', to: legalRaiseTo(p, Math.max(BB, pot * frac)) };
     if (v2) {   // トーナメント用の仙人：ドローで賭ける／リバーで外れたドローでブラフ
       if (draw && Math.random() < Math.min(1, g.drawBet * pm)) return { kind: 'raise', to: bluffTo() };

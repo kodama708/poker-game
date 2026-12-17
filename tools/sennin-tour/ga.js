@@ -9,7 +9,7 @@ const PRIZE = [0, .5, .3, .2, 0, 0, 0];
 const rand = Math.random, gauss = () => { let u = 0, v = 0; while (!u) u = rand(); while (!v) v = rand(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
 const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = (rand() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 let S;
-if (fs.existsSync(O.statePath)) S = JSON.parse(fs.readFileSync(O.statePath));
+if (fs.existsSync(O.statePath)) { S = JSON.parse(fs.readFileSync(O.statePath)); if (S.pop[0].v.length !== GENES.length) { console.error(O.statePath + ' は数字の数が違う形（' + S.pop[0].v.length + '個）で育てたものなので、続きから回せません。別の --state を指定してください'); process.exit(1); } }
 else {
   const POP = +(O.o.pop || 16), K = +(O.o.k || 60);
   if (POP % 4) { console.error('--pop は 4 の倍数にしてください'); process.exit(1); }

@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261217164319';
+const APP_VERSION = '20261217164846';
 // iPhone のホーム画面アプリは古い版を覚えていることがあるので、開いたときに新しい版があれば読み直す
 (async () => {
   try {
@@ -753,7 +753,7 @@ function diceSVG(n) {
   const P = { 1: [[50, 50]], 2: [[28, 28], [72, 72]], 3: [[26, 26], [50, 50], [74, 74]], 4: [[28, 28], [72, 28], [28, 72], [72, 72]], 5: [[26, 26], [74, 26], [50, 50], [26, 74], [74, 74]], 6: [[28, 24], [72, 24], [28, 50], [72, 50], [28, 76], [72, 76]] }[n];
   return `<svg viewBox="0 0 100 100"><rect x="4" y="4" width="92" height="92" rx="18" fill="#f6efe0" stroke="#bba77e" stroke-width="3"/>${P.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${n === 1 ? 13 : 9}" fill="${n === 1 ? '#b3261e' : '#2a1d12'}"/>`).join('')}</svg>`;
 }
-function showMini() { $('start').classList.add('hidden'); $('mini').classList.remove('hidden'); if (CH.done) resetChohan(); else renderChohan(); }
+function showMini() { $('start').classList.add('hidden'); $('mini').classList.remove('hidden'); if (CH.done) resetChohan(); showMiniGame(lsGet('pokerMiniLast') || 'chohan'); }
 function renderChohan(msg) {
   const coins = getCoins();
   const shown = CH.busy ? CH.before - CH.bet : coins;   // 壺を開けるまでは、賭け金を払っただけの数を見せる（結果が先に分からないように）
@@ -800,6 +800,71 @@ function playChohan(pick) {
       $('chAgain').onclick = resetChohan;
     }, 450);
   }, 900);
+}
+
+// ---- ミニゲーム：ビデオポーカー（ジャックス・オア・ベター 9/6、12/17）----
+// 払い戻しは賭け金の何倍か（賭け金込み）。全 2,598,960 通りを計算して、最善の打ち方で戻り率 99.54%（tools/videopoker/vp.c）
+const VP_PAY = [['ロイヤルフラッシュ', 800], ['ストレートフラッシュ', 50], ['フォーカード', 25], ['フルハウス', 9], ['フラッシュ', 6], ['ストレート', 4], ['スリーカード', 3], ['ツーペア', 2], ['ジャックス・オア・ベター', 1]];
+const VP = { bet: 100, phase: 'bet', hand: [], hold: [false, false, false, false, false], deck: [] };
+function vpCat(h) {   // 返すのは VP_PAY の番号（役なしは -1）
+  const cnt = {}, suits = new Set(h.map(c => c.s)); let mask = 0;
+  for (const c of h) { cnt[c.r] = (cnt[c.r] || 0) + 1; mask |= 1 << c.r; }
+  const v = Object.values(cnt).sort((a, b) => b - a), fl = suits.size === 1;
+  let st = false; if (v.length === 5) { const lo = Math.min(...h.map(c => c.r)), hi = Math.max(...h.map(c => c.r)); st = hi - lo === 4 || mask === ((1 << 14) | (1 << 2) | (1 << 3) | (1 << 4) | (1 << 5)); }
+  if (st && fl) return mask === (0x1F << 10) ? 0 : 1;
+  if (v[0] === 4) return 2; if (v[0] === 3 && v[1] === 2) return 3; if (fl) return 4; if (st) return 5; if (v[0] === 3) return 6;
+  if (v[0] === 2 && v[1] === 2) return 7;
+  if (v[0] === 2 && Object.keys(cnt).some(r => cnt[r] === 2 && +r >= 11)) return 8;
+  return -1;
+}
+function pushMini(rec) { const a = getPending(); a.push(rec); setPending(a); if (a.length >= SEND_EVERY) sendPending(); }
+function renderVP(msg) {
+  const coins = getCoins();
+  if (VP.phase === 'bet' && VP.bet > coins) VP.bet = [...CH.bets].reverse().find(b => b <= coins) || CH.bets[0];
+  $('chCoins').innerHTML = `🪙 <b>${coins.toLocaleString()}</b> コイン`;
+  const hit = VP.phase === 'done' ? vpCat(VP.hand) : null;
+  $('vpPay').innerHTML = VP_PAY.map(([n, m], i) => `<div class="${hit === i ? 'hit' : ''}"><span>${n}</span><b>${(m * VP.bet).toLocaleString()}</b></div>`).join('');
+  $('vpCards').innerHTML = [0, 1, 2, 3, 4].map(i => {
+    const c = VP.hand[i]; if (!c) return `<div class="vpSlot">${cardHTML(null, 'back')}</div>`;
+    return `<div class="vpSlot ${VP.hold[i] ? 'held' : ''}" data-vpi="${i}">${cardHTML(c)}<small>${VP.hold[i] ? '残す' : VP.phase === 'draw' ? '' : ''}</small></div>`;
+  }).join('');
+  $('vpBets').innerHTML = CH.bets.map(b => `<button class="ghost pill ${b === VP.bet ? 'on' : ''}" data-vpbet="${b}" ${b > coins || VP.phase !== 'bet' ? 'disabled' : ''}>${b.toLocaleString()}</button>`).join('');
+  $('vpGo').textContent = VP.phase === 'draw' ? '交換する' : '配る';
+  $('vpGo').disabled = VP.phase === 'bet' && coins < VP.bet;
+  if (msg !== undefined) $('vpMsg').innerHTML = msg;
+}
+function vpGo() {
+  if (VP.phase === 'bet') {
+    const bet = VP.bet; if (getCoins() < bet) return;
+    VP.deck = newDeck(); VP.hand = VP.deck.splice(0, 5); VP.hold = [false, false, false, false, false]; VP.phase = 'draw';
+    VP.id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    // 賭け金は配った時点で記録して払う（途中で閉じても戻らない）
+    pushMini({ v: 1, kind: 'mini', game: 'vp', step: 'bet', id: VP.id + 'b', t: new Date().toISOString(), bet, net: -bet });
+    setCoins(getCoins() - bet);
+    const now = vpCat(VP.hand);
+    renderVP(now >= 0 ? `今の役：<b>${VP_PAY[now][0]}</b>。残すカードをタップして「交換する」` : '残すカードをタップして「交換する」');
+    $('vpCards').classList.remove('deal'); void $('vpCards').offsetWidth; $('vpCards').classList.add('deal');
+  } else if (VP.phase === 'draw') {
+    const first = VP.hand.slice();
+    VP.hand = VP.hand.map((c, i) => VP.hold[i] ? c : VP.deck.shift());
+    const k = vpCat(VP.hand), mult = k >= 0 ? VP_PAY[k][1] : 0, win = mult * VP.bet;
+    pushMini({ v: 1, kind: 'mini', game: 'vp', step: 'draw', id: VP.id + 'd', t: new Date().toISOString(), bet: VP.bet,
+      first: first.map(c => c.r * 4 + c.s), hold: VP.hold.map(x => x ? 1 : 0), final: VP.hand.map(c => c.r * 4 + c.s), cat: k, net: win });
+    if (win) setCoins(getCoins() + win);
+    VP.phase = 'done'; renderVP('');
+    $('vpResult').innerHTML = `<div class="chRes ${win > VP.bet ? 'win' : win === VP.bet ? 'even' : 'lose'}"><b>${k >= 0 ? VP_PAY[k][0] : '役なし'}</b>
+      <span>${win ? `${win.toLocaleString()} 戻り（${win - VP.bet >= 0 ? '＋' : '−'}${Math.abs(win - VP.bet).toLocaleString()}）` : `−${VP.bet.toLocaleString()} コイン`}</span>
+      <button id="vpAgain" class="act call">もう一回</button></div>`;
+    $('vpResult').classList.remove('hidden'); $('mini').classList.add('vpDone');
+    $('vpAgain').onclick = resetVP;
+  }
+}
+function resetVP() { VP.phase = 'bet'; VP.hand = []; $('vpResult').classList.add('hidden'); $('mini').classList.remove('vpDone'); renderVP('賭けるコインを選んで「配る」'); }
+function showMiniGame(g) {
+  if (CH.busy) return;
+  document.querySelectorAll('[data-mg]').forEach(b => b.classList.toggle('on', b.dataset.mg === g));
+  $('chPanel').classList.toggle('hidden', g !== 'chohan'); $('vpPanel').classList.toggle('hidden', g !== 'vp');
+  if (g === 'vp') renderVP(); else renderChohan();
 }
 
 function getCoins() { const v = +lsGet(LS_COINS); return isFinite(v) && lsGet(LS_COINS) !== null ? v : START_COINS; }
@@ -1974,7 +2039,11 @@ updatePendingLabel(); sendPending().then(rebuildBook, rebuildBook);   // 送っ�
 $('btnStats').onclick = showStats;
 $('btnAch').onclick = showAch;
 $('btnMini').onclick = showMini;
-$('btnMiniBack').onclick = () => { if (CH.busy) return; $('mini').classList.add('hidden'); $('start').classList.remove('hidden'); sendPending(); };
+document.querySelectorAll('[data-mg]').forEach(b => b.onclick = () => { if (VP.phase === 'draw') return; lsSet('pokerMiniLast', b.dataset.mg); showMiniGame(b.dataset.mg); });
+$('vpGo').onclick = vpGo;
+$('vpCards').addEventListener('click', (e) => { const el = e.target.closest('[data-vpi]'); if (!el || VP.phase !== 'draw') return; const i = +el.dataset.vpi; VP.hold[i] = !VP.hold[i]; renderVP(); });
+$('vpBets').addEventListener('click', (e) => { const b = e.target.closest('[data-vpbet]'); if (!b || b.disabled) return; VP.bet = +b.dataset.vpbet; renderVP(); });
+$('btnMiniBack').onclick = () => { if (CH.busy || VP.phase === 'draw') return; $('mini').classList.add('hidden'); $('start').classList.remove('hidden'); sendPending(); };
 $('chBets').addEventListener('click', (e) => { const b = e.target.closest('[data-chbet]'); if (!b || b.disabled || CH.busy) return; CH.bet = +b.dataset.chbet; renderChohan(); });
 document.querySelectorAll('[data-pickch]').forEach(b => b.onclick = () => playChohan(b.dataset.pickch));
 $('btnAchBack').onclick = () => { $('ach').classList.add('hidden'); $('start').classList.remove('hidden'); };

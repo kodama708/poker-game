@@ -555,3 +555,23 @@ body.mode-real #game #score{display:none}
 .chRes span{font-size:18px;font-weight:700;margin-bottom:8px}
 .chRes .act{width:100%}
 #mini.chDone .chMsg,#mini.chDone .chBets,#mini.chDone .chNote,#mini.chDone .chPick{visibility:hidden}
+
+/* ミニゲーム：切り替えとビデオポーカー（12/17） */
+.miniTabs{display:flex;gap:8px;justify-content:center;margin:2px 0 4px}
+.miniTabs .on{border-color:var(--gold2);color:var(--gold2);box-shadow:0 0 0 2px rgba(216,178,90,.35)}
+.vpPay{width:100%;max-width:340px;display:grid;grid-template-columns:1fr;gap:1px;padding:8px 12px;border-radius:12px;background:linear-gradient(#1c2a4a,#121b31);border:1px solid rgba(216,178,90,.4);font-size:12px}
+.vpPay div{display:flex;justify-content:space-between;padding:1px 4px;border-radius:4px;color:#d9d2bd}
+.vpPay b{color:var(--gold2);font-variant-numeric:tabular-nums}
+.vpPay .hit{background:rgba(216,178,90,.85);color:#1a120b} .vpPay .hit b{color:#1a120b}
+.vpStage{position:relative;width:100%;max-width:360px;padding:14px 6px;border-radius:16px;background:radial-gradient(ellipse at 50% 40%,#3d7a52,#1f4a31 70%,#163824);border:5px solid #5a3b22}
+.vpCards{display:flex;justify-content:center;gap:6px}
+.vpSlot{display:flex;flex-direction:column;align-items:center;gap:3px;transition:transform .15s}
+.vpSlot .card{width:58px;height:82px;font-size:22px} .vpSlot .card .s{font-size:24px}
+.vpSlot small{height:16px;font-size:12px;font-weight:700;color:var(--gold2)}
+.vpSlot.held{transform:translateY(-8px)} .vpSlot.held .card{outline:3px solid var(--gold2);outline-offset:-1px}
+.vpCards.deal .vpSlot{animation:aPop .25s ease-out both}
+#vpResult{position:absolute;left:50%;top:100%;transform:translate(-50%,-4%);z-index:5;width:min(84vw,320px)}
+.chRes.even b,.chRes.even span{color:var(--gold2)}
+.vpGo{width:100%;max-width:340px;font-size:20px}
+.vpGo:disabled{opacity:.45}
+#mini.vpDone #vpMsg,#mini.vpDone #vpBets,#mini.vpDone #vpPanel .chNote,#mini.vpDone .vpGo{visibility:hidden}

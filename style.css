@@ -575,3 +575,26 @@ body.mode-real #game #score{display:none}
 .vpGo{width:100%;max-width:340px;font-size:20px}
 .vpGo:disabled{opacity:.45}
 #mini.vpDone #vpMsg,#mini.vpDone #vpBets,#mini.vpDone #vpPanel .chNote,#mini.vpDone .vpGo{visibility:hidden}
+
+/* 5カードドロー（12/17） */
+#draw header{justify-content:space-between} #drChips b{color:var(--gold2)}
+.drOpps{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:4px 8px}
+.drOpp{position:relative;display:flex;flex-direction:column;align-items:center;padding:5px 2px 4px;border-radius:12px;background:linear-gradient(#2c221a,#1a140f);border:1px solid rgba(216,178,90,.3);font-size:11px}
+.drOpp.act{border-color:var(--gold2);box-shadow:0 0 0 2px rgba(216,178,90,.45)}
+.drOpp.win{border-color:#7fd18b;box-shadow:0 0 0 2px rgba(127,209,139,.45)}
+.drOpp.fold{opacity:.45}
+.drFace{width:40px;height:40px;border-radius:50%;overflow:hidden} .drFace svg{width:100%;height:100%}
+.drName{font-weight:700;color:var(--gold2);font-size:12px} .drName i,.drMe i{font-style:normal;display:inline-block;width:15px;height:15px;line-height:15px;border-radius:50%;background:#f3ead2;color:#1a120b;font-size:10px;text-align:center;margin-right:3px}
+.drStk{font-variant-numeric:tabular-nums;color:var(--text)}
+.drLast{min-height:15px;color:var(--muted)} .drLast b{margin-left:4px;color:var(--gold2)}
+.drCards{display:flex;justify-content:center;margin-top:3px;min-height:32px;gap:1px} .drCards .card{width:22px;height:32px;font-size:11px;line-height:1;border-radius:3px;padding:0;margin:0} .drCards .card.back{margin-left:-10px} .drCards .card.back:first-child{margin-left:0} .drCards .card .s{font-size:10px}
+.drPot{text-align:center;margin:auto 0 0;padding-top:6px} .drPot small{display:block;color:var(--muted);font-size:12px} .drPot b{color:var(--gold2);font-size:18px}
+.drMsg{min-height:22px;margin:2px 8px;font-size:14px}
+.drMine{margin:0 auto} .drMine .vpSlot.disc{transform:translateY(-10px)} .drMine .vpSlot.disc .card{filter:brightness(.6);outline:3px solid #e07a6e;outline-offset:-1px} .drMine .vpSlot small{color:#e07a6e}
+.drMine .vpSlot.fold .card{filter:brightness(.45)}
+.drMe{text-align:center;margin:2px 0 6px;font-size:13px} .drMe span{color:var(--gold2)}
+.drBtns{display:flex;gap:8px;padding:0 10px 18px;min-height:60px} .drBtns .act{flex:1} .drBtns .act:disabled{opacity:.4}
+.drWait{flex:1;text-align:center;color:var(--muted);margin:14px 0}
+.drSitBtn{width:100%;max-width:300px}
+#drLobby{display:flex;flex-direction:column;align-items:center;gap:8px;width:100%}
+#draw{height:100%;min-height:100dvh}

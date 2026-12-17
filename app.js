@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261217164846';
+const APP_VERSION = '20261217171506';
 // iPhone のホーム画面アプリは古い版を覚えていることがあるので、開いたときに新しい版があれば読み直す
 (async () => {
   try {
@@ -863,8 +863,8 @@ function resetVP() { VP.phase = 'bet'; VP.hand = []; $('vpResult').classList.add
 function showMiniGame(g) {
   if (CH.busy) return;
   document.querySelectorAll('[data-mg]').forEach(b => b.classList.toggle('on', b.dataset.mg === g));
-  $('chPanel').classList.toggle('hidden', g !== 'chohan'); $('vpPanel').classList.toggle('hidden', g !== 'vp');
-  if (g === 'vp') renderVP(); else renderChohan();
+  $('chPanel').classList.toggle('hidden', g !== 'chohan'); $('vpPanel').classList.toggle('hidden', g !== 'vp'); $('drPanel').classList.toggle('hidden', g !== 'draw');
+  if (g === 'vp') renderVP(); else if (g === 'draw') renderDrawLobby(); else renderChohan();
 }
 
 function getCoins() { const v = +lsGet(LS_COINS); return isFinite(v) && lsGet(LS_COINS) !== null ? v : START_COINS; }

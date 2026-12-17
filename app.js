@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261218004937';
+const APP_VERSION = '20261218075510';
 // iPhone のホーム画面アプリは古い版を覚えていることがあるので、開いたときに新しい版があれば読み直す
 (async () => {
   try {
@@ -329,7 +329,7 @@ function setRegular(p, r) {
   p.who = r.id; p.name = r.name; p.type = r.type;
   const j = (v) => clamp(v + rnd(-4, 4), 1, 100);
   p.prm = { part: j(r.prm.part), agg: j(r.prm.agg), bluff: j(r.prm.bluff), stick: j(r.prm.stick), size: j(r.prm.size) };
-  if (r.prm.g) p.prm = { ...r.prm };   // 仙人は育てた数字のまま（揺らさない）
+  if (r.prm.g) p.prm = { ...(G.mode === 'real' && r.prmTour ? r.prmTour : r.prm) };   // 仙人は育てた数字のまま（揺らさない）。トーナメントではトーナメント用に育てた数字（12/18）
 }
 const FACE_CACHE = {};
 function faceOf(who) { const r = ROSTER.find(x => x.id === who); if (!r) return ''; return FACE_CACHE[who] || (FACE_CACHE[who] = matureSVG({ id: who, ...r.look }, 100)); }

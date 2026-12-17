@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="manifest" href="manifest.json">
 <title>ポーカー</title>
-<link rel="stylesheet" href="style.css?v=20261217163856">
+<link rel="stylesheet" href="style.css?v=20261217164319">
 </head>
 <body>
 
@@ -46,7 +46,7 @@
   <header><button id="btnMiniBack" class="ghost">‹ 戻る</button><span>丁半</span><span id="chCoins"></span></header>
   <div class="chBody">
     <p class="chRule">壺の中のサイコロ2つ。合計が偶数なら<b>丁</b>、奇数なら<b>半</b></p>
-    <div class="chStage"><div id="chDice" class="chDice"></div><div id="chBowl" class="chBowl"></div></div>
+    <div class="chStage"><div id="chDice" class="chDice hide"></div><div id="chBowl" class="chBowl"></div><div id="chResult" class="hidden"></div></div>
     <p id="chMsg" class="chMsg">賭けるコインを選んで、丁か半を押す</p>
     <div id="chBets" class="chBets"></div>
     <p id="chNote" class="chNote"></p>
@@ -139,9 +139,9 @@
   <button id="pickGo" class="act call">この相手で始める</button><button id="pickClose" class="act fold">やめる</button></div></div>
 <div id="tableBox" class="hidden"><div class="tableCard"><h3>卓を選ぶ</h3><div id="tableList"></div><button id="tableClose" class="act fold">やめる</button></div></div>
 <div id="toast" class="hidden"></div>
-<script src="faces.js?v=20261217163856"></script>
-<script src="roster.js?v=20261217163856"></script>
-<script src="reads.js?v=20261217163856"></script>
-<script src="app.js?v=20261217163856"></script>
+<script src="faces.js?v=20261217164319"></script>
+<script src="roster.js?v=20261217164319"></script>
+<script src="reads.js?v=20261217164319"></script>
+<script src="app.js?v=20261217164319"></script>
 </body>
 </html>

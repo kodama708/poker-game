@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261217163856';
+const APP_VERSION = '20261217164319';
 // iPhone のホーム画面アプリは古い版を覚えていることがあるので、開いたときに新しい版があれば読み直す
 (async () => {
   try {
@@ -753,7 +753,7 @@ function diceSVG(n) {
   const P = { 1: [[50, 50]], 2: [[28, 28], [72, 72]], 3: [[26, 26], [50, 50], [74, 74]], 4: [[28, 28], [72, 28], [28, 72], [72, 72]], 5: [[26, 26], [74, 26], [50, 50], [26, 74], [74, 74]], 6: [[28, 24], [72, 24], [28, 50], [72, 50], [28, 76], [72, 76]] }[n];
   return `<svg viewBox="0 0 100 100"><rect x="4" y="4" width="92" height="92" rx="18" fill="#f6efe0" stroke="#bba77e" stroke-width="3"/>${P.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${n === 1 ? 13 : 9}" fill="${n === 1 ? '#b3261e' : '#2a1d12'}"/>`).join('')}</svg>`;
 }
-function showMini() { $('start').classList.add('hidden'); $('mini').classList.remove('hidden'); renderChohan(); }
+function showMini() { $('start').classList.add('hidden'); $('mini').classList.remove('hidden'); if (CH.done) resetChohan(); else renderChohan(); }
 function renderChohan(msg) {
   const coins = getCoins();
   const shown = CH.busy ? CH.before - CH.bet : coins;   // 壺を開けるまでは、賭け金を払っただけの数を見せる（結果が先に分からないように）
@@ -767,8 +767,13 @@ function renderChohan(msg) {
   $('chHist').innerHTML = hist.map(m => `<span class="${m.net > 0 ? 'plus' : 'minus'}">${m.dice[0]}・${m.dice[1]} ${(m.dice[0] + m.dice[1]) % 2 ? '半' : '丁'}</span>`).join('');
   document.querySelectorAll('[data-pickch]').forEach(b => b.disabled = CH.busy || coins < CH.bets[0]);
 }
+function resetChohan() {
+  CH.done = false; $('chResult').classList.add('hidden'); $('mini').classList.remove('chDone');
+  $('chBowl').classList.remove('open'); $('chDice').classList.add('hide'); $('chDice').innerHTML = '';
+  renderChohan('賭けるコインを選んで、丁か半を押す');
+}
 function playChohan(pick) {
-  if (CH.busy) return; const bet = CH.bet;
+  if (CH.busy || CH.done) return; const bet = CH.bet;
   if (getCoins() < bet) return;
   CH.busy = true; CH.before = getCoins();
   const d = [rndInt(1, 6), rndInt(1, 6)], han = (d[0] + d[1]) % 2 === 1, hit = (pick === '半') === han;
@@ -785,7 +790,15 @@ function playChohan(pick) {
   setTimeout(() => {
     bowl.classList.remove('shake'); bowl.classList.add('open'); $('chDice').classList.remove('hide');
     const sum = d[0] + d[1], name = d[0] === d[1] ? 'ゾロ目' : '';
-    setTimeout(() => { CH.busy = false; renderChohan(`<b>${d[0]}・${d[1]}（${sum}）${name ? ' ' + name : ''}　${han ? '半' : '丁'}</b><br>${hit ? `<span class="plus">当たり ＋${net.toLocaleString()}</span>` : `<span class="minus">はずれ −${bet.toLocaleString()}</span>`}`); }, 350);
+    setTimeout(() => {
+      CH.busy = false; CH.done = true; renderChohan('');
+      // 結果を画面の真ん中に大きく出す。「もう一回」で最初の状態に戻る（12/17）
+      $('chResult').innerHTML = `<div class="chRes ${hit ? 'win' : 'lose'}"><small>${d[0]}・${d[1]}（${sum}）${name ? ' ' + name : ''}　${han ? '半' : '丁'}</small>
+        <b>${hit ? '当たり' : 'はずれ'}</b><span>${hit ? '＋' + net.toLocaleString() : '−' + bet.toLocaleString()} コイン</span>
+        <button id="chAgain" class="act call">もう一回</button></div>`;
+      $('chResult').classList.remove('hidden'); $('mini').classList.add('chDone');
+      $('chAgain').onclick = resetChohan;
+    }, 450);
   }, 900);
 }
 

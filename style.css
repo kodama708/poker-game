@@ -547,3 +547,11 @@ body.mode-real #game #score{display:none}
 .chPick .act:disabled{opacity:.45}
 .chHist{display:flex;flex-wrap:wrap;gap:6px 10px;justify-content:center;font-size:12px}
 .chDice.hide{visibility:hidden}
+#chResult{position:absolute;left:50%;top:100%;transform:translate(-50%,-10%);z-index:5;width:min(84vw,320px)}
+.chRes{display:flex;flex-direction:column;align-items:center;gap:4px;padding:16px 14px 14px;border-radius:18px;background:linear-gradient(#21180f,#120d09);border:1px solid #8a6a2a;box-shadow:0 12px 40px rgba(0,0,0,.7);animation:aPop .22s ease-out both}
+.chRes small{font-size:14px;color:var(--text)}
+.chRes b{font:700 34px/1.2 "Hiragino Mincho ProN",serif}
+.chRes.win b,.chRes.win span{color:#7fd18b} .chRes.lose b,.chRes.lose span{color:#e07a6e}
+.chRes span{font-size:18px;font-weight:700;margin-bottom:8px}
+.chRes .act{width:100%}
+#mini.chDone .chMsg,#mini.chDone .chBets,#mini.chDone .chNote,#mini.chDone .chPick{visibility:hidden}

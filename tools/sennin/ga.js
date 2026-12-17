@@ -1,6 +1,6 @@
 // 仙人（木村）を遺伝的アルゴリズムで育てる。状態を state.json に保存し、途中から再開できる
-// 使い方：node ga.js <世代数（今回回す分）>
-const fs=require('fs'),{fork}=require('child_process');
+// 使い方：node ga.js <世代数（今回回す分）> [--state run1.json] [--random] [--workers 数] [--table パス]（くわしくは opts.js）
+const fs=require('fs'),{fork}=require('child_process'),O=require('./opts');
 const GENES=[ // [名前, 最小, 最大]
   ['part',1,100],['agg',1,100],['bluff',1,100],['stick',1,100],['size',1,100],
   ['valueTh',.40,.85],['betProb',.2,1],['bluffBet',0,.5],['sizeBet',0,1],['sizeBluff',0,1],
@@ -10,15 +10,15 @@ const toPrm=(v)=>{ const o={}; GENES.forEach(([n,a,b],i)=>o[n]=a+(b-a)*v[i]); co
 const fromPrm=(p)=>GENES.map(([n,a,b])=>{ const x=n in p?p[n]:p.g[n]; return Math.min(1,Math.max(0,(x-a)/(b-a))); });
 const rand=Math.random, gauss=()=>{let u=0,v=0;while(!u)u=rand();while(!v)v=rand();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);};
 let S;
-if(fs.existsSync('state.json')) S=JSON.parse(fs.readFileSync('state.json'));
+if(fs.existsSync(O.statePath)) S=JSON.parse(fs.readFileSync(O.statePath));
 else {
   // 最初の世代：黒木（今一番強い）の数字を今までの式で遺伝子にしたもの＋ランダム
   const k={part:72,agg:94,bluff:82,stick:55,size:82}; const g={valueTh:.75-94/400,betProb:.5+94/200,bluffBet:82/300,sizeBet:.82,sizeBluff:.82,callMul:1.2-55/125,riverMul:1,betDisc:0,raiseEq:.8-94/500,raiseProb:Math.min(1,94/120),bluffRaise:82/900,sizeRaise:.82};
-  const pop=[{v:fromPrm({...k,g}),evals:[]}]; while(pop.length<POP) pop.push({v:GENES.map(()=>rand()),evals:[]});
-  S={gen:0,pop,best:[]};
+  const pop=O.random?[]:[{v:fromPrm({...k,g}),evals:[]}]; while(pop.length<POP) pop.push({v:GENES.map(()=>rand()),evals:[]});
+  S={gen:0,pop,best:[],start:O.random?'random':'kuroki'};
 }
-const N=+(process.argv[2]||1);
-const workers=[0,1].map(()=>fork(__dirname+'/worker.js',['/home/claude/poker-game','/home/claude/poker-data/preflop.json']));
+const N=+(O.pos[0]||1);
+const workers=Array.from({length:O.workers},()=>fork(__dirname+'/worker.js',[O.repoDir,O.tablePath]));
 function evalAll(list, seed){ return new Promise(res=>{ let i=0, done=0; const out=new Array(list.length);
   const next=(w)=>{ if(i>=list.length) return; const id=i++; w.send({id,prm:toPrm(list[id].v),seed,hands:HANDS}); };
   workers.forEach(w=>{ w.on("message",m=>{ out[m.id]=m.v; done++; if(done===list.length) res(out); else next(w); }); next(w); });
@@ -39,7 +39,7 @@ function evalAll(list, seed){ return new Promise(res=>{ let i=0, done=0; const o
       const v=a.v.map((x,i)=>{ let y=rand()<.5?x:b.v[i]; if(rand()<.2) y+=gauss()*.1; return Math.min(1,Math.max(0,y)); });
       kids.push({v,evals:[]}); }
     S.pop=elite.concat(kids); S.gen++;
-    fs.writeFileSync('state.json',JSON.stringify(S));
+    fs.writeFileSync(O.statePath,JSON.stringify(S));
   }
   workers.forEach(w=>w.kill());
 })();

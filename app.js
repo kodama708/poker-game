@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261218223621';
+const APP_VERSION = '20261219005259';
 // iPhone のホーム画面アプリは古い版を覚えていることがあるので、開いたときに新しい版があれば読み直す
 (async () => {
   try {
@@ -1109,13 +1109,50 @@ function updatePendingLabel(extra) {
   const txt = (n ? `未送信 ${n}ハンド` : '') + (extra ? (n ? '・' : '') + extra : '');
   ['pendingTop', 'pendingStart'].forEach(id => { const el = document.getElementById(id); if (el) el.textContent = txt; });
 }
-function getHandCache() { try { return JSON.parse(lsGet(LS_HANDCACHE) || '{}'); } catch (e) { return {}; } }
-function setHandCache(c) { lsSet(LS_HANDCACHE, JSON.stringify(c)); }
+// ---- 記録の控え（12/19）：GitHub の記録（ファイル名 → ハンドの配列）の控えは IndexedDB に置く ----
+// localStorage（1サイト約5MB）に置いていたら満杯になり、未送信のハンドが黙って保存できず消えたため。
+// 開いたときに IndexedDB から HC（メモリ上の控え）へ読み込み、以後は HC を読む。新しいファイルだけ IndexedDB に書き足す（ファイルは後から変わらない）
+let HC = {}, hcDB = null;
+const hcSaved = new Set();
+function idbOpen() {
+  return new Promise((ok, ng) => {
+    const r = indexedDB.open('poker', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('hands');
+    r.onsuccess = () => ok(r.result); r.onerror = () => ng(r.error);
+  });
+}
+function hcWrite() {
+  const keys = Object.keys(HC).filter(k => !hcSaved.has(k));
+  if (!hcDB || !keys.length) return Promise.resolve();
+  return new Promise(ok => {
+    const tx = hcDB.transaction('hands', 'readwrite'), st = tx.objectStore('hands');
+    for (const k of keys) st.put(HC[k], k);
+    tx.oncomplete = () => { keys.forEach(k => hcSaved.add(k)); ok(); };
+    tx.onerror = tx.onabort = () => ok();   // 書けなくても HC には残る（次に開いたとき GitHub から取り直す）
+  });
+}
+const hcReady = (async () => {
+  try {
+    hcDB = await idbOpen();
+    await new Promise((ok, ng) => {
+      const tx = hcDB.transaction('hands'), rq = tx.objectStore('hands').openCursor();
+      rq.onsuccess = () => { const c = rq.result; if (c) { if (!(c.key in HC)) HC[c.key] = c.value; hcSaved.add(c.key); c.continue(); } };
+      tx.oncomplete = ok; tx.onerror = () => ng(tx.error);
+    });
+  } catch (e) { hcDB = null; }
+  // 前の版の控え（localStorage）を IndexedDB へ移してから消し、localStorage を空ける
+  try { const old = JSON.parse(lsGet(LS_HANDCACHE) || '{}'); for (const k in old) if (!(k in HC)) HC[k] = old[k]; } catch (e) { }
+  await hcWrite();
+  lsDel(LS_HANDCACHE);
+})();
+function getHandCache() { return HC; }
+function setHandCache(c) { HC = c; hcWrite(); }
 
 // =========================================================
 // 分析（自分がどういうプレイヤーか）
 // =========================================================
 async function loadAllHands() {
+  await hcReady;   // IndexedDB の控えを読み終わってから（読む前だと全部取り直してしまう）
   const token = lsGet(LS_TOKEN); const cache = getHandCache(); let note = '';
   if (token) {
     try {

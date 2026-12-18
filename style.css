@@ -598,3 +598,39 @@ body.mode-real #game #score{display:none}
 .drSitBtn{width:100%;max-width:300px}
 #drLobby{display:flex;flex-direction:column;align-items:center;gap:8px;width:100%}
 #draw{height:100%;min-height:100dvh}
+
+/* 操作ボタンを右下に集める（12/18）：右手の親指で押しやすいように
+   ・コールを一番大きくして角の近くに。レイズはその上、フォールドは左（押し間違えで降りないよう少し離す）
+   ・自分の手札は下の真ん中寄りへ、採点の帯は左側だけに */
+#game #controls{position:relative}
+#game #mainBtns{position:absolute;right:0;bottom:0;width:200px;height:200px;display:block;pointer-events:none;z-index:15}
+#game #mainBtns .act{position:absolute;pointer-events:auto;padding:0;border-radius:50%;flex:none;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;text-align:center;
+  border:2px solid rgba(216,178,90,.55);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 4px 10px rgba(0,0,0,.6),0 0 0 3px rgba(0,0,0,.35)}
+#game #mainBtns .act:active{transform:scale(.94)}
+#game #mainBtns .act:disabled{opacity:.3}
+#game #bCall{width:96px;height:96px;right:12px;bottom:10px;font-size:16px;border-color:rgba(243,220,154,.8)}
+#game #bCall em{display:block;font-style:normal;font-size:19px;font-variant-numeric:tabular-nums;margin-top:1px}
+#game #bCall small{font-size:10px;margin-top:2px;letter-spacing:0}
+#game #bRaise{width:74px;height:74px;right:23px;bottom:124px;font-size:15px}
+#game #bFold{width:74px;height:74px;right:124px;bottom:30px;font-size:13px;letter-spacing:0}
+/* あなたの番です・予約・次のハンドは左〜右寄せで、丸いボタンの左に */
+#game #msg{text-align:left;margin:auto 0 4px 2px}
+#game #mainBtns:not(.hidden) ~ #msg{max-width:calc(100% - 210px)}
+#game #controls .reserve{width:auto;margin-left:auto;padding:0 18px;border-radius:27px;align-self:flex-end;max-width:62%}
+#game #afterBtns{justify-content:flex-end}
+#game #afterBtns .act{flex:0 0 auto;min-width:150px;border-radius:27px;padding:14px 20px}
+/* 採点の帯は右をボタンにゆずる（開いたときは今までどおり全幅） */
+#game #score:not(.open){margin-right:10px}
+#bottom:has(#mainBtns:not(.hidden)):not(:has(#bReserve:not(.hidden))) #score:not(.open),
+#bottom:has(#raisePanel:not(.hidden)) #score:not(.open){margin-right:110px}
+/* 自分の手札を下の真ん中寄りへ（右下はボタンの場所） */
+#table #myHand{left:52%}
+/* レイズ額の欄の「戻る」は、丸いレイズボタンがあった場所に丸で出す（12/18）：開いた場所をもう一度押せば戻れる */
+#game #raisePanel{grid-template-columns:34px 1fr 34px auto}
+#game #rMinus{grid-column:1} #game #rSlider{grid-column:2} #game #rPlus{grid-column:3} #game #rOk{grid-column:4}
+#game #rCancel{position:absolute;right:23px;bottom:124px;width:74px;height:74px;padding:0;border-radius:50%;z-index:15;
+  font-size:15px;font-weight:700;color:var(--gold2);background:radial-gradient(circle at 35% 30%,#3a2c22,#15100c 75%);
+  border:2px solid rgba(216,178,90,.55);box-shadow:inset 0 1px 0 rgba(255,255,255,.15),0 4px 10px rgba(0,0,0,.6),0 0 0 3px rgba(0,0,0,.35)}
+#game #rCancel:active{transform:scale(.94)}

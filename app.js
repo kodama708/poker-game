@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261218080244';
+const APP_VERSION = '20261218175435';
 // iPhone のホーム画面アプリは古い版を覚えていることがあるので、開いたときに新しい版があれば読み直す
 (async () => {
   try {
@@ -1834,7 +1834,8 @@ function showControls() {
   $('raisePanel').classList.add('hidden');
   $('bFold').disabled = toCall <= 0; $('bCall').disabled = false;
   const after = fmtC(potTotal() + Math.min(toCall, me.stack));
-  $('bCall').innerHTML = toCall <= 0 ? 'チェック' : (toCall >= me.stack ? `オールイン ${fmtC(me.stack + me.bet)}` : `コール ${fmtC(toCall)}`) +
+  // 丸いボタンに収まるよう、名前と額は改行して出す（12/18、ボタンを右下に集めた）
+  $('bCall').innerHTML = toCall <= 0 ? 'チェック' : (toCall >= me.stack ? `オールイン<em>${fmtC(me.stack + me.bet)}</em>` : `コール<em>${fmtC(toCall)}</em>`) +
     (toCall > 0 ? `<small>合計 ${after}</small>` : '');
   const canRaise = me.bet + me.stack > G.currentBet;
   $('bRaise').disabled = !canRaise;

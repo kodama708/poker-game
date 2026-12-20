@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261219005259';
+const APP_VERSION = '20261221013940';
 // iPhone のホーム画面アプリは古い版を覚えていることがあるので、開いたときに新しい版があれば読み直す
 (async () => {
   try {
@@ -554,7 +554,7 @@ function finishByFoldNow() {
   const w = inHand()[0];
   const pot = potTotal();
   w.stack += pot; w.win = pot;
-  endHand(`${w.human ? 'あなた' : posOf(w.id)} が ${fmtC(pot)} を獲得（ほかの全員がフォールド）`);
+  endHand(`${w.human ? 'あなた' : w.name} が ${fmtC(pot)} を獲得（ほかの全員がフォールド）`);
 }
 
 function showdown() {
@@ -582,7 +582,7 @@ function showdown() {
   }
   const ws = G.players.filter(p => p.win > 0);
   setSdFocus(ws[0].id);   // 最初は勝った人の役の5枚を光らせる。対決表の行を押すと切り替わる（12/17）
-  const txt = ws.map(w => `${w.human ? 'あなた' : posOf(w.id)}（${HAND_NAMES[w.res.cat]}）+${fmtC(w.win)}`).join('、');
+  const txt = ws.map(w => `${w.human ? 'あなた' : w.name}（${HAND_NAMES[w.res.cat]}）+${fmtC(w.win)}`).join('、');
   endHand('ショーダウン：' + txt);
 }
 
@@ -2081,13 +2081,13 @@ function render() {
     // 対決表：戦った人を縦に並べる（勝った人が上）。行を押すと、その人の役の5枚が光る
     const live = G.players.filter(p => !p.folded && p.res).sort((a, b) => (b.win - a.win) || (b.res.v - a.res.v));
     const rows = live.map(p => `<div class="sdrow ${p.win > 0 ? 'won' : ''} ${p.id === G.sdFocus ? 'focus' : ''}" data-sd="${p.id}">` +
-      `<span class="sdwho">${p.human ? 'あなた' : posOf(p.id)}</span>` +
+      `<span class="sdwho">${p.human ? 'あなた' : p.name}</span>` +
       `<span class="sdcards">${p.cards.map(c => cardHTML(c)).join('')}</span>` +
       `<span class="sdres"><b>${HAND_NAMES[p.res.cat]}</b><small>${p.win > 0 ? '勝ち ＋' + fmtC(p.win) : '負け'}</small></span></div>`).join('');
     const nShown = live.filter(p => !p.human).length;
     html += `<div class="sdBox a-fade ${live.length > 3 ? 'many' : ''}" style="${anim(`sd${hn}`, 150 + nShown * 120, 200) || 'animation:none'}">${rows}<div class="sdhint">行を押すと、その人の役の5枚が光ります</div></div>`;
   } else if (winners.length) {
-    const rows = winners.map(w => `<div class="wrow"><b>${w.human ? 'あなた' : posOf(w.id)} の勝ち</b>` +
+    const rows = winners.map(w => `<div class="wrow"><b>${w.human ? 'あなた' : w.name} の勝ち</b>` +
       `<span>${w.res && G.street === 4 ? HAND_NAMES[w.res.cat] + '　' : ''}＋${fmtC(w.win)}</span></div>`).join('');
     html += `<div class="potBox result">${chipStack(winners.reduce((a, w) => a + w.win, 0), true)}<div>${rows}</div></div>`;
   } else {

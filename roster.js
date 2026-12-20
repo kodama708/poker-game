@@ -35,10 +35,10 @@ const ROSTER = [
   { id: 'kuroki', name: '黒木', type: '荒らす', prm: { part: 72, agg: 94, bluff: 82, stick: 55, size: 82 },
     look: { skin: '#e2b08c', hair: 'slick', hairColor: '#16110e', eyeShape: 'tsuri', eyeColor: '#6a3a1a', eyeH: 2.6, brow: 'angry', mouth: 'smirk', stubble: 1, cheek: 19, jaw: 13, jawY: 62, chinY: 71, chinR: 5, nose: 'long', coat: '#15171d', collar: 'suit', shirt: '#2a2a30', tie: '#8a1c1c', bg: '#2a2228' } },
   { id: 'mori', name: '森', type: '荒らす', prm: { part: 64, agg: 88, bluff: 70, stick: 48, size: 74 },
-    look: { fem: 1, skin: '#f7dcc6', hair: 'bob', hairColor: '#1a1418', eyeShape: 'tsuri', eyeColor: '#3a4a7a', brow: 'sly', mouth: 'smirk', lips: '#a8324a', glasses: '#222', cheek: 19.5, jaw: 10, jawY: 59, chinY: 67, chinR: 4, fringe: 35, coat: '#1f2a3e', collar: 'round', bg: '#2a3346' } },
+    look: { fem: 1, sharp: 1, skin: '#f7dcc6', hair: 'bob', hairColor: '#1a1418', eyeShape: 'tsuri', eyeColor: '#3a4a7a', brow: 'sly', mouth: 'smirk', lips: '#a8324a', glasses: '#222', cheek: 19.5, jaw: 10, jawY: 59, chinY: 67, chinR: 4, fringe: 35, coat: '#1f2a3e', collar: 'round', bg: '#2a3346' } },
   { id: 'saito', name: '斎藤', type: '荒らす', prm: { part: 78, agg: 90, bluff: 88, stick: 62, size: 88 },
     look: { skin: '#f0c8a4', hair: 'short', hairColor: '#e0b860', eyeShape: 'normal', eyeColor: '#2a5a6a', brow: 'up', mouth: 'open', earrings: '#d8d8e0', cheek: 19, jaw: 12, jawY: 61, chinY: 70, chinR: 4.5, fringe: 30, coat: '#7a2a2a', collar: 'hoodie', bg: '#4a2424' } },
   { id: 'fujita', name: '藤田', type: '荒らす', prm: { part: 60, agg: 82, bluff: 64, stick: 44, size: 70 },
-    look: { fem: 1, skin: '#f4d6bf', hair: 'wave', hairColor: '#120e10', eyeShape: 'tsuri', eyeColor: '#5a2a3a', brow: 'sly', mouth: 'smirk', lips: '#9e1f32', earrings: '#e9c46a', cheek: 19, jaw: 8.5, jawY: 58, chinY: 68, chinR: 3.4, fringe: 32, coat: '#2a1a2a', collar: 'v', necklace: '#e9c46a', bg: '#3a2230' } },
+    look: { fem: 1, sharp: 1, skin: '#f4d6bf', hair: 'wave', hairColor: '#120e10', eyeShape: 'tsuri', eyeColor: '#5a2a3a', brow: 'sly', mouth: 'smirk', lips: '#9e1f32', earrings: '#e9c46a', cheek: 19, jaw: 8.5, jawY: 58, chinY: 68, chinR: 3.4, fringe: 32, coat: '#2a1a2a', collar: 'v', necklace: '#e9c46a', bg: '#3a2230' } },
 ];
 if (typeof module !== 'undefined') module.exports = { ROSTER };

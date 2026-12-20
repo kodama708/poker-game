@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261221020251';
+const APP_VERSION = '20261221022830';
 // iPhone のホーム画面アプリは古い版を覚えていることがあるので、開いたときに新しい版があれば読み直す
 (async () => {
   try {
@@ -332,7 +332,7 @@ function setRegular(p, r) {
   if (r.prm.g) p.prm = { ...(G.mode === 'real' && r.prmTour ? r.prmTour : r.prm) };   // 仙人は育てた数字のまま（揺らさない）。トーナメントではトーナメント用に育てた数字（12/18）
 }
 const FACE_CACHE = {};
-function faceOf(who) { const r = ROSTER.find(x => x.id === who); if (!r) return ''; return FACE_CACHE[who] || (FACE_CACHE[who] = matureSVG({ id: who, ...r.look }, 100)); }
+function faceOf(who) { const r = ROSTER.find(x => x.id === who); if (!r) return ''; return FACE_CACHE[who] || (FACE_CACHE[who] = illustSVG({ id: who, ...r.look }, 100)); }
 function assignType(p) {
   const t = TYPES[rndInt(0, TYPES.length - 1)];
   p.type = t.name;
@@ -1096,7 +1096,7 @@ function showProfile(who) {
   const b = getBook()[who] || { hands: 0 };
   const pcs = (a, n) => n ? Math.round(a / n * 100) + '%' : '—';
   const nick = b.nick ? `<p class="profNick">「${b.nick}${r.name}」</p>` : `<p class="profNick dim">二つ名：あと ${Math.max(0, NICK_AT - b.hands)} ハンドで分かります</p>`;
-  $('profBody').innerHTML = `<div class="profFace">${matureSVG({ id: who + 'p', ...r.look }, 120)}</div><h3>${r.name}</h3>${nick}
+  $('profBody').innerHTML = `<div class="profFace">${illustSVG({ id: who + 'p', ...r.look }, 120)}</div><h3>${r.name}</h3>${nick}
     ${G.showType ? `<p class="profType">型：${r.type === '仙人' ? '？' : r.type}</p>` : ''}
     <div class="profGrid">
       <div><small>同じ卓で</small><b>${b.hands}</b><small>ハンド</small></div>

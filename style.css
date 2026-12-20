@@ -640,3 +640,14 @@ body.mode-real #game #score{display:none}
 .stack.big + .stack.big{margin-left:1px}
 /* ボタン用の .big（枠・余白）がポットの山にもかかっていたので外す */
 .stack.big{padding:0;border:0;background:none;box-shadow:none;font-size:inherit}
+
+/* カードの絵（12/21）：裏面の紋章と絵札。絵は courts.js が作る */
+.card.back{box-shadow:0 2px 4px rgba(0,0,0,.5)}
+.card.court{position:relative}
+.card.court .art{display:none}
+/* 大きいカード（場・自分の手札・ビデオポーカーなど）でだけ絵札の絵を見せ、数字とマークは左上へ */
+#table #board .card.court,#table #myHand .card.court,.cards.big .card.court,.vpSlot .card.court{justify-content:flex-start;align-items:flex-start;padding:.22em 0 0 0}
+#table #board .card.court .art,#table #myHand .card.court .art,.cards.big .card.court .art,.vpSlot .card.court .art{
+  display:block;position:absolute;left:35%;top:4.5%;right:5%;bottom:4.5%;background-position:center;background-size:100% 100%;background-repeat:no-repeat}
+#table #board .card.court>span,#table #myHand .card.court>span,.cards.big .card.court>span,.vpSlot .card.court>span{position:relative;z-index:1;width:31%;text-align:center;font-size:.7em;line-height:1.05}
+#table #board .card.court>.s,#table #myHand .card.court>.s,.cards.big .card.court>.s,.vpSlot .card.court>.s{font-size:.66em}

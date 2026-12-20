@@ -651,3 +651,54 @@ body.mode-real #game #score{display:none}
   display:block;position:absolute;left:35%;top:4.5%;right:5%;bottom:4.5%;background-position:center;background-size:100% 100%;background-repeat:no-repeat}
 #table #board .card.court>span,#table #myHand .card.court>span,.cards.big .card.court>span,.vpSlot .card.court>span{position:relative;z-index:1;width:31%;text-align:center;font-size:.7em;line-height:1.05}
 #table #board .card.court>.s,#table #myHand .card.court>.s,.cards.big .card.court>.s,.vpSlot .card.court>.s{font-size:.66em}
+
+/* 3つの台（12/21）：トーナメントの残り人数で台が変わる。6〜4人と練習モードは今の深緑のフェルト */
+/* 3人（賞金圏）：ネオンが光るラスベガス風 */
+#table.st1 .felt{
+  background:
+    radial-gradient(60% 45% at 50% 48%, rgba(255,120,230,.16), rgba(255,120,230,0) 70%),
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .35 0'/></filter><rect width='120' height='120' filter='url(%23n)'/></svg>"),
+    radial-gradient(80% 70% at 50% 50%, #4a2390 0%, #2a1258 45%, #12072a 100%);
+  box-shadow:
+    0 0 0 2px #ff5ad9, 0 0 12px 3px rgba(255,90,217,.75),
+    0 0 0 11px #0d0a14,
+    0 0 0 13px #2ee6ff, 0 0 16px 13px rgba(46,230,255,.45),
+    0 0 0 20px #14101c,
+    0 0 0 21px #ff5ad9,
+    inset 0 0 40px rgba(0,0,0,.6),
+    0 18px 40px rgba(0,0,0,.8);
+  animation:neonPulse 2.4s ease-in-out infinite}
+#table.st1 .felt::after{content:"HIGH STAKES";color:#ff8ae6;text-shadow:0 0 6px rgba(255,90,217,.9),0 0 14px rgba(255,90,217,.6)}
+@keyframes neonPulse{0%,100%{filter:brightness(1)}50%{filter:brightness(1.12)}}
+/* 2人（一騎打ち）：黒と金のモダンな台 */
+#table.st2 .felt{
+  background:
+    radial-gradient(55% 42% at 50% 48%, rgba(255,236,190,.12), rgba(255,236,190,0) 70%),
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .3 0'/></filter><rect width='120' height='120' filter='url(%23n)'/></svg>"),
+    radial-gradient(80% 70% at 50% 50%, #2c2924 0%, #161412 50%, #070606 100%);
+  box-shadow:
+    0 0 0 2px #e6c674,
+    0 0 0 11px #0b0a09,
+    0 0 0 12.5px #c9a24a,
+    0 0 0 20px #121110,
+    0 0 0 22px #e6c674,
+    inset 0 0 44px rgba(0,0,0,.7),
+    0 18px 40px rgba(0,0,0,.85)}
+#table.st2 .felt::after{content:"HEADS-UP";color:rgba(230,198,116,.55)}
+#table.st2 #board .card.empty{border-color:rgba(230,198,116,.3)}
+#table.st1 #board .card.empty{border-color:rgba(46,230,255,.35)}
+
+/* 台が変わる瞬間：照明が落ちる → 文字 → 新しい台が浮かび上がる（約2秒） */
+#stageFx{position:absolute;inset:-12px;z-index:30;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  background:rgba(0,0,0,.88);opacity:0;visibility:hidden}
+#stageFx.run{visibility:visible;animation:stDim 2.1s ease both}
+#stageFx b{font:700 34px/1.2 Georgia,"Hiragino Mincho ProN","Yu Mincho",serif;letter-spacing:.3em;color:#f3dc9a;
+  text-shadow:0 0 12px rgba(243,220,154,.6);margin-left:.3em}
+#stageFx small{margin-top:6px;font-size:13px;letter-spacing:.3em;color:rgba(243,220,154,.7)}
+#stageFx.run b,#stageFx.run small{animation:stText 2.1s ease both}
+@keyframes stDim{0%{opacity:0}28%{opacity:1}62%{opacity:1}100%{opacity:0}}
+@keyframes stText{0%,18%{opacity:0;transform:scale(.92)}35%,62%{opacity:1;transform:scale(1)}80%,100%{opacity:0;transform:scale(1.04)}}
+.felt.lightup{animation:stLight 1.3s ease-out both}
+@keyframes stLight{0%{filter:brightness(.25)}55%{filter:brightness(1.18)}100%{filter:brightness(1)}}
+#table.st1 .felt.lightup{animation:stLight 1.3s ease-out both,neonPulse 2.4s ease-in-out 1.3s infinite}
+@media (prefers-reduced-motion: reduce){#table.st1 .felt{animation:none}}

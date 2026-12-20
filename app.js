@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261221015317';
+const APP_VERSION = '20261221015716';
 // iPhone のホーム画面アプリは古い版を覚えていることがあるので、開いたときに新しい版があれば読み直す
 (async () => {
   try {
@@ -372,6 +372,7 @@ function startGame(mode, tbl = 0, picks = null) {
   G.button = rndInt(0, NSEAT - 1);
   G.reads = typeof readsNew === 'function' ? readsNew() : null;   // 相手のクセを数える（席ごと・卓ごとにゼロから。reads.js。読み込まない測定用の道具では数えない）
   G.tourId = mode === 'real' ? Date.now().toString(36) : null; G.maxStack = START_STACK; G.tourOver = false; G.tourHists = [];
+  shownStage = null;   // 台の段階は、最初の描画で演出なしに合わせる
   $('endBox').classList.add('hidden');
   $('start').classList.add('hidden'); $('game').classList.remove('hidden'); G.rankRes = null;
   startHand(true);
@@ -2039,7 +2040,33 @@ function chipStack(c, big = false) {
 }
 function collectedPot() { return G.players.reduce((s, p) => s + p.total - p.bet, 0); }
 
+// 台の段階（12/21）：トーナメントの残り人数で台を変える。6〜4人と練習モード＝深緑のフェルト、3人＝ネオンの台、2人＝黒と金の台
+// 段階が上がったときだけ、照明が落ちて「賞金圏」「一騎打ち」の文字 → 新しい台が浮かび上がる（約2秒）
+let shownStage = null, stageTimers = [];
+function tableStage() {
+  if (G.mode !== 'real') return 0;
+  const alive = G.players.filter(p => !p.out).length;
+  return alive <= 2 ? 2 : alive <= 3 ? 1 : 0;
+}
+function setStageClass(st) {
+  const t = $('table'); t.classList.remove('st1', 'st2'); if (st) t.classList.add('st' + st);
+}
+function updateStage() {
+  const st = tableStage();
+  if (st === shownStage) return;
+  const prev = shownStage; shownStage = st;
+  stageTimers.forEach(clearTimeout); stageTimers = [];
+  const fx = $('stageFx');
+  if (prev == null || st < prev || REDUCED) { setStageClass(st); fx.classList.remove('run'); return; }
+  fx.innerHTML = st === 2 ? '<b>一騎打ち</b><small>残り2人</small>' : '<b>賞金圏</b><small>残り3人</small>';
+  fx.classList.remove('run'); void fx.offsetWidth; fx.classList.add('run');
+  const felt = document.querySelector('#table .felt');
+  stageTimers.push(setTimeout(() => { setStageClass(st); felt.classList.remove('lightup'); void felt.offsetWidth; felt.classList.add('lightup'); }, 800));
+  stageTimers.push(setTimeout(() => { fx.classList.remove('run'); felt.classList.remove('lightup'); }, 2100));
+}
+
 function render() {
+  updateStage();
   $('handNo').textContent = `ハンド ${G.handNo}`;
   const wc = G.winCards;
   const hl = (c) => !wc || !c ? '' : (wc.has(ck(c)) ? 'win' : 'dim');

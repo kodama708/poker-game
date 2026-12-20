@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261221015716';
+const APP_VERSION = '20261221020251';
 // iPhone のホーム画面アプリは古い版を覚えていることがあるので、開いたときに新しい版があれば読み直す
 (async () => {
   try {
@@ -373,6 +373,7 @@ function startGame(mode, tbl = 0, picks = null) {
   G.reads = typeof readsNew === 'function' ? readsNew() : null;   // 相手のクセを数える（席ごと・卓ごとにゼロから。reads.js。読み込まない測定用の道具では数えない）
   G.tourId = mode === 'real' ? Date.now().toString(36) : null; G.maxStack = START_STACK; G.tourOver = false; G.tourHists = [];
   shownStage = null;   // 台の段階は、最初の描画で演出なしに合わせる
+  G.champFx = false; $('table').classList.remove('champing');
   $('endBox').classList.add('hidden');
   $('start').classList.add('hidden'); $('game').classList.remove('hidden'); G.rankRes = null;
   startHand(true);
@@ -452,7 +453,7 @@ function loop() {
   // 動ける人が1人以下で、その人が額をそろえていれば、残りのカードを開くだけ
   if (actors.length <= 1 && (actors.length === 0 || actors[0].bet >= G.currentBet)) {
     if (!G.equity && inHand().length >= 2 && G.street < 3) {
-      inHand().forEach(p => p.showCards = true); G.equity = exactEquity(inHand()); render();
+      inHand().forEach(p => p.showCards = true); G.eqSwap = null; applyEquity(exactEquity(inHand())); render();
       return later(nextStreet, 1400);
     }
     return nextStreet();
@@ -532,6 +533,13 @@ function exactEquity(live) {
 }
 
 function nextStreet() { collectThen(nextStreetNow); }
+// 勝率を入れ替える。先頭の人が変わったら（逆転）、その席の勝率の札を光らせる
+function applyEquity(eq) {
+  const lead = (list) => { if (!list) return null; const m = Math.max(...list.map(e => e.eq)); const t = list.filter(e => e.eq === m); return t.length === 1 ? t[0].id : null; };
+  const before = lead(G.equity), after = lead(eq);
+  G.equity = eq;
+  if (before != null && after != null && before !== after) G.eqSwap = `${G.handNo}-${G.street}`;
+}
 function nextStreetNow() {
   for (const p of G.players) { p.bet = 0; p.acted = false; }
   G.currentBet = 0; G.minRaise = BB;
@@ -543,9 +551,16 @@ function nextStreetNow() {
   G.toAct = next(G.button);
   const actors = G.players.filter(canAct);
   const runout = actors.length <= 1 && inHand().length >= 2;
-  if (runout) { inHand().forEach(p => p.showCards = true); G.equity = exactEquity(inHand()); }
+  G.runSlow = null;
+  if (runout) {
+    inHand().forEach(p => p.showCards = true);
+    const eq = exactEquity(inHand());
+    // オールインの勝負（12/21）：ターンとリバーは少しためてめくり、めくり終わってから勝率を更新する
+    if (G.equity && !REDUCED) { G.runSlow = G.street; later(() => { applyEquity(eq); render(); }, G.street === 1 ? 500 : 1150); }
+    else applyEquity(eq);
+  }
   render();
-  later(loop, runout ? 1400 : 350);
+  later(loop, runout ? (G.street >= 2 && !REDUCED ? 2300 : 1700) : 350);
 }
 
 // ---------- 決着 ----------
@@ -598,7 +613,30 @@ function endHand(text) {
   $('afterBtns').classList.remove('hidden');
   $('bRebuy').classList.add('hidden');
   $('bNext').disabled = !!G.tourOver;
-  if (G.tourOver) later(showTourEnd, 1500);   // ポットが動くのを見せてから終了画面へ
+  if (G.tourOver && G.tourOver.place === 1 && !REDUCED) champFx();   // 優勝：紙吹雪・「優勝」・王冠のあと終了画面へ（12/21）
+  else if (G.tourOver) later(showTourEnd, 1500);   // ポットが動くのを見せてから終了画面へ
+}
+
+// ---- 優勝の演出（12/21）：チップが全部流れ込む → 金色の紙吹雪 → 大きく「優勝」、あなたの席に金の王冠 → 終了画面（3〜4秒、タップで飛ばせる）----
+const CROWN_SVG = `<svg class="crown" viewBox="0 0 40 28" aria-hidden="true"><path d="M5 24L3 7L12 15L20 3L28 15L37 7L35 24Z" fill="#e6c674" stroke="#6b4c16" stroke-width="1.6" stroke-linejoin="round"/><rect x="5" y="22" width="30" height="5" rx="1" fill="#c9a24a" stroke="#6b4c16" stroke-width="1.4"/><circle cx="20" cy="24.5" r="1.6" fill="#a3202c"/><circle cx="3" cy="6.5" r="2" fill="#e6c674" stroke="#6b4c16"/><circle cx="20" cy="3" r="2.2" fill="#e6c674" stroke="#6b4c16"/><circle cx="37" cy="6.5" r="2" fill="#e6c674" stroke="#6b4c16"/></svg>`;
+function champFx() {
+  const t = G.token;
+  let done = false;
+  const fx = $('champFx');
+  const finish = () => { if (done || t !== G.token) return; done = true; fx.classList.remove('run'); fx.innerHTML = ''; $('table').classList.remove('champing'); showTourEnd(); };
+  setTimeout(() => {
+    if (t !== G.token) return;
+    G.champFx = true; $('table').classList.add('champing'); render();
+    let conf = '';
+    for (let k = 0; k < 46; k++) {
+      const col = ['#e6c674', '#c9a24a', '#f3dc9a', '#fff3c8', '#b38a3e'][k % 5];
+      conf += `<i style="left:${Math.round(Math.random() * 100)}%;background:${col};animation-delay:${Math.round(Math.random() * 900)}ms;animation-duration:${1800 + Math.round(Math.random() * 1200)}ms;--r:${Math.round(Math.random() * 720 - 360)}deg;--x:${Math.round(Math.random() * 60 - 30)}px"></i>`;
+    }
+    fx.innerHTML = `${conf}<div class="champText"><b>優勝</b><small>${TABLES[G.table || 0].name}</small></div>`;
+    fx.classList.add('run');
+    fx.onclick = finish;
+    setTimeout(finish, 3400);
+  }, 700);   // まず最後のポットが流れ込むのを見せる
 }
 
 // ---- トーナメント：ハンドの終わりに、持ち点がなくなった人を抜けさせ、終わりかどうかを決める（12/17）----
@@ -630,7 +668,18 @@ function showTourEnd() {
   $('endTitle').textContent = t.place === 1 ? '優勝！' : `${t.of}人中 ${t.place}位`;
   const tb = TABLES[t.table || 0], fee = G.tableFree ? 0 : tb.fee;
   $('endCoins').innerHTML = `${tb.name}　参加費 −${fee.toLocaleString()}　賞金 ${t.prize ? '＋' + t.prize.toLocaleString() : '0'}` +
-    (G.rankRes && G.rankRes.bonus ? `　昇級・昇段 ＋${G.rankRes.bonus.toLocaleString()}` : '') + `<br>🪙 <b>${getCoins().toLocaleString()}</b> コイン`;
+    (G.rankRes && G.rankRes.bonus ? `　昇級・昇段 ＋${G.rankRes.bonus.toLocaleString()}` : '') + `<br>🪙 <b id="endCoinNum">${getCoins().toLocaleString()}</b> コイン`;
+  // 賞金があれば、コインが数え上がる（12/21）
+  if (t.prize > 0 && !REDUCED) {
+    const el = $('endCoinNum'), to = getCoins(), from = to - t.prize, t0 = performance.now() + 450;
+    el.textContent = from.toLocaleString(); el.classList.add('counting');
+    const step = (now) => {
+      const k = Math.min(1, Math.max(0, (now - t0) / 1100));
+      el.textContent = Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3))).toLocaleString();
+      if (k < 1) requestAnimationFrame(step); else el.classList.remove('counting');
+    };
+    requestAnimationFrame(step);
+  }
   $('endBody').innerHTML = `<div><small>ハンド数</small><b>${t.hands}</b></div><div><small>最高の持ち点</small><b>${t.maxStack.toLocaleString()}</b></div><div><small>最後のレベル</small><b>Lv${t.level}</b></div>`;
   $('endReview').innerHTML = tourReviewHTML();
   const rr = G.rankRes;
@@ -2052,6 +2101,7 @@ function setStageClass(st) {
   const t = $('table'); t.classList.remove('st1', 'st2'); if (st) t.classList.add('st' + st);
 }
 function updateStage() {
+  if (G.handOver && shownStage != null) return;   // 飛んだ人が出たハンドの結果を見せている間は待ち、次のハンドで切り替える
   const st = tableStage();
   if (st === shownStage) return;
   const prev = shownStage; shownStage = st;
@@ -2076,6 +2126,7 @@ function render() {
   // B：場のカードをめくる（フロップは3枚を少しずつずらす）
   $('board').innerHTML = [0, 1, 2, 3, 4].map(i => {
     const c = G.board[i], h = cardHTML(c, hl(c));
+    if (c && G.runSlow >= 2 && i === G.runSlow + 1) return withAnim(h, 'a-slow', anim(`b${hn}-${i}`, 100, 950));
     return c ? withAnim(h, 'a-flip', anim(`b${hn}-${i}`, i < 3 ? i * 80 : 0, 240)) : h;
   }).join('');
   const me = G.players[ME];
@@ -2086,19 +2137,35 @@ function render() {
   $('myHand').innerHTML = me.cards.length ? me.cards.map((c, j) => withAnim(cardHTML(c, me.folded ? 'dim' : handHl(me, c)), 'a-deal',
     anim(`d${hn}-${ME}-${j}`, (j * NSEAT + dealOrd(ME)) * 35, 220) && (fromC(66, 89) + anim(`d${hn}-${ME}-${j}`, (j * NSEAT + dealOrd(ME)) * 35, 220)))).join('') : cardHTML(null) + cardHTML(null);
   // オールインのあとの勝率バー
-  if (G.equity && !G.handOver) {
+  if (false) {
     $('equity').innerHTML = G.equity.map(e => `<div class="eqrow"><span>${e.id === ME ? 'あなた' : posOf(e.id)}</span>` +
       `<div class="eqbar"><i style="width:${Math.round(e.eq * 100)}%"></i></div><b>${Math.round(e.eq * 100)}%</b></div>`).join('');
     $('equity').classList.remove('hidden');
   } else $('equity').classList.add('hidden');
 
   const seats = $('seats'); let html = '';
+  // オールインの勝負：各席に勝率の札（12/21）。先頭の人は金色、逆転したら光る
+  const eqTag = (i) => {
+    if (!G.equity || G.handOver) return '';
+    const e = G.equity.find(o => o.id === i); if (!e) return '';
+    const lead = G.equity.every(o => o === e || o.eq < e.eq);
+    const sw = lead && G.eqSwap ? anim(`eqs${G.eqSwap}-${i}`, 0, 700) : null;
+    return `<div class="eqtag ${lead ? 'lead' : ''} ${sw ? 'swap' : ''}" style="${sw || ''}">${Math.round(e.eq * 100)}%</div>`;
+  };
+  // 大きなポット（BB の 50 倍以上）：チップの山が何度にも分かれて流れ、持ち点が数え上がる（12/21）
+  const potWon = G.handOver ? G.players.reduce((a, p) => a + (p.win > 0 ? p.win : 0), 0) : 0;
+  const bigPot = potWon >= 50 * BB;
+  const stackNum = (p, i) => {
+    const key = `cu${hn}-${i}`;
+    if (!(bigPot && p.win > 0) || !anim(key, 250, 950)) return fmtC(p.stack);
+    return `<span data-cu="${key}" data-from="${p.stack - p.win}" data-to="${p.stack}">${fmtC(p.stack - p.win)}</span>`;
+  };
   G.players.forEach((p, i) => {
     const k = (i - ME + NSEAT) % NSEAT;
     const [x, y] = SEAT_XY[k];
     // トーナメントで抜けた人は空席（順位を出す）
     if (p.out) { html += `<div class="seat out face" style="left:${x}%;top:${y}%"><div class="faceImg">${faceOf(p.who)}</div><div class="plate"><span class="pn">${p.place}位</span>${p.name || ''}</div></div>`; return; }
-    const cls = ['seat', p.human ? 'me' : '', p.folded ? 'folded' : '', (G.handOver && p.win > 0) ? 'winner' : '', (!G.handOver && G.toAct === i && canAct(p)) ? 'turn' : ''].join(' ');
+    const cls = ['seat', p.human ? 'me' : '', p.folded ? 'folded' : '', (G.handOver && p.win > 0) ? 'winner' : '', (bigPot && p.win > 0) ? 'bigwin' : '', (p.human && G.champFx) ? 'champ' : '', (!G.handOver && G.toAct === i && canAct(p)) ? 'turn' : ''].join(' ');
     let mini = '';
     if (!p.human && !p.folded && p.cards.length) {
       const sidx = G.players.filter(o => o.showCards && !o.human && !o.folded).indexOf(p);
@@ -2115,14 +2182,14 @@ function render() {
       html += `<div class="${cls} face" data-who="${p.who}" style="left:${x}%;top:${y}%">
       <div class="faceImg">${faceOf(p.who)}</div>
       ${(G.handOver && p.win > 0) ? `<div class="bubble win a-pop" style="${anim(`w${hn}-${i}`, 250, 200) || ''}">勝ち ＋${fmtC(p.win)}</div>` : (p.last ? `<div class="bubble a-pop" style="${anim(`u${hn}-${i}-${p.actN}-${p.last}`, 0, 200) || 'animation:none'}">${p.last}</div>` : '')}
-      <div class="plate"><span class="pn">${posOf(i)}</span>${p.name}<b>${fmtC(p.stack)}</b></div>
+      <div class="plate"><span class="pn">${posOf(i)}</span>${p.name}<b>${stackNum(p, i)}</b></div>${eqTag(i)}
       ${G.showType ? `<div class="typ">${p.type === '仙人' ? '？' : p.type}</div>` : ''}
       ${mini}${muck}</div>`;
     } else
     html += `<div class="${cls}" style="left:${x}%;top:${y}%">
       ${(G.handOver && p.win > 0) ? `<div class="bubble win a-pop" style="${anim(`w${hn}-${i}`, 250, 200) || ''}">勝ち ＋${fmtC(p.win)}</div>` : (p.last ? `<div class="bubble a-pop" style="${anim(`u${hn}-${i}-${p.actN}-${p.last}`, 0, 200) || 'animation:none'}">${p.last}</div>` : '')}
       <div class="pos">${posOf(i)}</div>
-      <div class="stk">${fmtC(p.stack)}</div>
+      <div class="stk">${stackNum(p, i)}</div>${eqTag(i)}${p.human && G.champFx ? CROWN_SVG : ''}
       ${!p.human && G.showType ? `<div class="typ">${p.type}</div>` : (p.human ? '<div class="typ">あなた</div>' : '')}
       ${mini}${muck}</div>`;
     if (p.bet > 0) { const [bx, by] = BET_XY[k]; html += `<div class="betchip" style="left:${bx}%;top:${by}%">${chipStack(p.bet)}<b>${fmtC(p.bet)}</b></div>`; }
@@ -2150,8 +2217,22 @@ function render() {
   winners.forEach(w => {
     const k = (w.id - ME + NSEAT) % NSEAT, [x, y] = SEAT_XY[k], a = anim(`p${hn}-${w.id}`, 100, 350);
     if (a) html += `<div class="flychip" style="left:${x}%;top:${y}%;${fromC(x, y)}${a}">${chipStack(w.win, true)}</div>`;
+    if (bigPot) [1, 2, 3].forEach(n => {   // 大きなポットは、山がいくつも続けて流れ込む
+      const b = anim(`p${hn}-${w.id}-${n}`, 100 + n * 140, 350);
+      if (b) html += `<div class="flychip" style="left:${x}%;top:${y}%;${fromC(x + (n - 2) * 6, y)}${b}">${chipStack(w.win, true)}</div>`;
+    });
   });
   seats.innerHTML = html;
+  seats.querySelectorAll('[data-cu]').forEach(el => {   // 持ち点を勢いよく数え上げる
+    const from = +el.dataset.from, to = +el.dataset.to, t0 = ANIM[el.dataset.cu] + 250;
+    const step = (t) => {
+      if (!el.isConnected) return;
+      const k = Math.min(1, Math.max(0, (t - t0) / 950));
+      el.textContent = fmtC(Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3))));
+      if (k < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  });
   // 動きが残っている間は、終わりまで描き直しを続ける（最後の形にそろえるため）
   if (Object.values(ANIM).some(t => performance.now() - t < 1200) && !G.animTick) {
     G.animTick = setTimeout(() => { G.animTick = null; render(); }, 1250);

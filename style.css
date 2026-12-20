@@ -702,3 +702,40 @@ body.mode-real #game #score{display:none}
 @keyframes stLight{0%{filter:brightness(.25)}55%{filter:brightness(1.18)}100%{filter:brightness(1)}}
 #table.st1 .felt.lightup{animation:stLight 1.3s ease-out both,neonPulse 2.4s ease-in-out 1.3s infinite}
 @media (prefers-reduced-motion: reduce){#table.st1 .felt{animation:none}}
+
+/* 特別な場面（12/21） */
+/* オールインの勝負：席ごとの勝率の札。先頭は金、逆転したら光る */
+.eqtag{position:absolute;right:-16px;top:50%;transform:translateY(-50%);z-index:5;min-width:40px;padding:2px 6px;border-radius:10px;
+  background:rgba(10,7,5,.85);border:1px solid rgba(216,178,90,.45);color:#f2ead8;font:700 14px/1.2 Georgia,"Times New Roman",serif;text-align:center;
+  font-variant-numeric:tabular-nums;box-shadow:0 2px 6px rgba(0,0,0,.6)}
+.eqtag.lead{background:linear-gradient(#e6c674,#b38a3e);color:#2a1a08;border-color:#fff3c8}
+.eqtag.swap{animation:eqSwap .7s ease-out both}
+@keyframes eqSwap{0%{transform:translateY(-50%) scale(1.6);box-shadow:0 0 0 0 rgba(255,236,170,.9)}60%{transform:translateY(-50%) scale(.95)}100%{transform:translateY(-50%) scale(1);box-shadow:0 0 0 12px rgba(255,236,170,0)}}
+/* ターン・リバーをためてめくる：裏のまま少し浮かせてから、ゆっくり返す */
+.card.a-slow{position:relative;animation:aSqueeze .95s ease-in-out both}
+.card.a-slow::after{content:"";position:absolute;inset:-1px;border-radius:inherit;background:var(--card-back) center/100% 100% no-repeat;
+  border:2px solid #f6ecd4;animation:aSqueezeBack .95s linear both}
+@keyframes aSqueeze{0%{scale:1 1;translate:0 0}35%{scale:1 1;translate:0 -6px;filter:drop-shadow(0 0 6px rgba(243,220,154,.8))}62%{scale:0 1;translate:0 -6px}100%{scale:1 1;translate:0 0;filter:none}}
+@keyframes aSqueezeBack{0%,61%{opacity:1}62%,100%{opacity:0}}
+/* 大きなポットを取った席：金色に強く光る */
+.seat.bigwin{animation:bigWin 1.4s ease-out both}
+@keyframes bigWin{0%{box-shadow:0 0 0 0 rgba(255,226,150,.9),0 0 30px rgba(255,226,150,.9)}100%{box-shadow:0 0 0 22px rgba(255,226,150,0),0 0 22px rgba(243,220,154,.6)}}
+/* 優勝：あなたの席の王冠、紙吹雪、大きな「優勝」 */
+.seat .crown{position:absolute;left:50%;top:-30px;width:46px;height:32px;transform:translateX(-50%);z-index:6;
+  filter:drop-shadow(0 2px 4px rgba(0,0,0,.6));animation:crownIn .6s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes crownIn{0%{opacity:0;transform:translate(-50%,-26px) scale(.4)}100%{opacity:1;transform:translateX(-50%) scale(1)}}
+#champFx{position:absolute;inset:-12px;z-index:31;overflow:hidden;display:none}
+#champFx.run{display:block;cursor:pointer}
+#champFx i{position:absolute;top:-14px;width:7px;height:11px;border-radius:1px;opacity:0;animation:confetti 2.4s linear both}
+@keyframes confetti{0%{opacity:1;transform:translate(0,0) rotate(0)}100%{opacity:.9;transform:translate(var(--x),620px) rotate(var(--r))}}
+.champText{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);text-align:center;animation:champIn .8s cubic-bezier(.2,1.4,.4,1) .2s both}
+.champText b{display:block;font:700 54px/1.1 Georgia,"Hiragino Mincho ProN","Yu Mincho",serif;letter-spacing:.25em;margin-left:.25em;
+  color:#f3dc9a;text-shadow:0 0 18px rgba(243,220,154,.8),0 4px 10px rgba(0,0,0,.8)}
+.champText small{display:block;margin-top:6px;font-size:14px;letter-spacing:.3em;color:rgba(243,220,154,.85);text-shadow:0 2px 6px rgba(0,0,0,.8)}
+@keyframes champIn{0%{opacity:0;transform:translate(-50%,-50%) scale(.6)}100%{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+/* 終了画面：コインが数え上がる間は金色に */
+#endCoinNum.counting{color:#f3dc9a;text-shadow:0 0 8px rgba(243,220,154,.7)}
+.seat.me .eqtag{right:auto;left:50%;top:auto;bottom:-13px;transform:translateX(-50%)}
+.seat.me .eqtag.swap{animation:eqSwapMe .7s ease-out both}
+@keyframes eqSwapMe{0%{transform:translateX(-50%) scale(1.6);box-shadow:0 0 0 0 rgba(255,236,170,.9)}60%{transform:translateX(-50%) scale(.95)}100%{transform:translateX(-50%) scale(1);box-shadow:0 0 0 12px rgba(255,236,170,0)}}
+#table.champing .sdBox,#table.champing .potBox{opacity:0;transition:opacity .3s}

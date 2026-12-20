@@ -202,7 +202,7 @@ ${mark}<g transform="rotate(180 47 100)">${mark}</g>
   }
 
   // CSS を作って足す
-  let css = `.card.back{background:${uri(backSVG())} center/100% 100% no-repeat}\n`;
+  let css = `.card.back{background:${uri(backSVG())} center/100% 100% no-repeat}\n:root{--card-back:${uri(backSVG())}}\n`;
   for (const r of ['J', 'Q', 'K']) for (let s = 0; s < 4; s++) css += `.card.court.${r}${s} .art{background-image:${uri(courtSVG(r, s))}}\n`;
   const styleEl = document.createElement('style');
   styleEl.textContent = css;

@@ -634,3 +634,9 @@ body.mode-real #game #score{display:none}
   font-size:15px;font-weight:700;color:var(--gold2);background:radial-gradient(circle at 35% 30%,#3a2c22,#15100c 75%);
   border:2px solid rgba(216,178,90,.55);box-shadow:inset 0 1px 0 rgba(255,255,255,.15),0 4px 10px rgba(0,0,0,.6),0 0 0 3px rgba(0,0,0,.35)}
 #game #rCancel:active{transform:scale(.94)}
+
+/* チップの山（12/21）：色ごとの山を横に並べる */
+.piles{display:inline-flex;align-items:flex-end;gap:2px}
+.stack.big + .stack.big{margin-left:1px}
+/* ボタン用の .big（枠・余白）がポットの山にもかかっていたので外す */
+.stack.big{padding:0;border:0;background:none;box-shadow:none;font-size:inherit}

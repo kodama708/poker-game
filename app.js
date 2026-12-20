@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261221013940';
+const APP_VERSION = '20261221014204';
 // iPhone のホーム画面アプリは古い版を覚えていることがあるので、開いたときに新しい版があれば読み直す
 (async () => {
   try {
@@ -2003,13 +2003,36 @@ function cardHTML(c, extra = '') {
   return `<div class="card ${red ? 'r' : ''} ${extra}"><span>${RANKS[c.r - 2] === 'T' ? '10' : RANKS[c.r - 2]}</span><span class="s">${SUITS[c.s]}</span></div>`;
 }
 
-// チップの絵：額が大きいほど枚数が増え、色も変わる
-function chipColor(c) { return c < BB ? 'w' : c < 5 * BB ? 'r' : c < 20 * BB ? 'g' : c < 60 * BB ? 'k' : 'p'; }
+// チップの絵（12/21）：本物のカジノのように、額を色ごとに分けて積む
+// 白 25・赤 100・緑 500・黒 1,000・紫 5,000。額の大きい色から左へ並べる。
+// 1山は最大8枚。山が多すぎるときは、小さい色を大きい色に両替したように見せてまとめる（数字の表示は正確なまま）
+const CHIP_DENOMS = [[5000, 'p'], [1000, 'k'], [500, 'g'], [100, 'r'], [25, 'w']];
+const PILE_MAX = 8;
+function chipPiles(c, maxPiles) {
+  let rest = Math.max(0, Math.round(c));
+  const cnt = CHIP_DENOMS.map(([d]) => { const n = Math.floor(rest / d); rest -= n * d; return n; });
+  if (cnt.every(n => n === 0)) cnt[cnt.length - 1] = 1;
+  const piles = () => cnt.reduce((s, n) => s + Math.ceil(n / PILE_MAX), 0);
+  // 小さい色から順に、ひとつ上の色へまとめる
+  for (let i = cnt.length - 1; i > 0 && piles() > maxPiles; i--) {
+    if (!cnt[i]) continue;
+    const up = Math.max(1, Math.floor(cnt[i] * CHIP_DENOMS[i][0] / CHIP_DENOMS[i - 1][0]));
+    cnt[i - 1] += up; cnt[i] = 0;
+  }
+  const out = [];
+  CHIP_DENOMS.forEach(([, col], i) => { let n = cnt[i]; while (n > 0) { out.push([col, Math.min(n, PILE_MAX)]); n -= PILE_MAX; } });
+  return out.slice(0, maxPiles);
+}
 function chipStack(c, big = false) {
-  const n = c < BB ? 1 : c < 5 * BB ? 2 : c < 20 * BB ? 3 : c < 60 * BB ? 4 : 5;
-  let h = '';
-  for (let i = 0; i < n; i++) h += `<i class="chip ${chipColor(c)}" style="bottom:${i * (big ? 4 : 3)}px"></i>`;
-  return `<span class="stack ${big ? 'big' : ''}" style="height:${(big ? 24 : 18) + (n - 1) * (big ? 4 : 3)}px">${h}</span>`;
+  const size = big ? 24 : 18, step = big ? 4 : 3;
+  const piles = chipPiles(c, big ? 6 : 4);
+  const tall = Math.max(...piles.map(([, n]) => n));
+  const h = piles.map(([col, n]) => {
+    let s = '';
+    for (let i = 0; i < n; i++) s += `<i class="chip ${col}" style="bottom:${i * step}px"></i>`;
+    return `<span class="stack ${big ? 'big' : ''}" style="height:${size + (tall - 1) * step}px">${s}</span>`;
+  }).join('');
+  return `<span class="piles">${h}</span>`;
 }
 function collectedPot() { return G.players.reduce((s, p) => s + p.total - p.bet, 0); }
 

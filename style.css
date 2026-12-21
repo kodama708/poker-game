@@ -844,3 +844,20 @@ em.good{color:#8fd69c !important} em.warn{color:#e8a85a !important} em.bad{color
 .hvSumTop{flex-wrap:wrap} .hvSumTop .mut{white-space:nowrap} .hvSumTop .hvHole{flex-wrap:nowrap}
 .hvSumNet{min-width:0;flex:1 1 120px} .hvSumNet small{display:block}
 .hvSumNet small{word-break:keep-all;overflow-wrap:anywhere}
+
+/* 全アプリ共通ルール（12/21、Notion「自作アプリ / 全アプリ共通ルール」）
+   ・画面全体は縦にも横にもスクロールしない（画面の大きさに収める）
+   ・スクロールが必要なデータは、画面の中の決まった枠（.scrollArea）の中だけでスクロールさせる
+   ・画面上部は見えにくいので、時計・電池表示の下にさらに 16px あける */
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+body{position:fixed;inset:0;padding:calc(env(safe-area-inset-top) + 16px) 0 env(safe-area-inset-bottom)}
+.screen{height:100%;min-height:0;overflow:hidden}
+.screen > header,.screen > .sfilter,.screen > .miniTabs,#start > h1,#start > .sub{flex:0 0 auto}
+.scrollArea{flex:1 1 0;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+/* 枠の中の最後に少し余白を残して、一番下まで読めるようにする */
+.scrollArea::after{content:"";display:block;height:24px}
+#start{padding:20px 20px 0}
+#startBody{display:flex;flex-direction:column;gap:16px}
+#stats,#ach,#hands,#hand{padding-bottom:0}
+#hands,#hand{padding-left:14px;padding-right:14px}
+#draw{height:100%;min-height:0}

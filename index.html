@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="manifest" href="manifest.json">
 <title>ポーカー</title>
-<link rel="stylesheet" href="style.css?v=20261221161257">
+<link rel="stylesheet" href="style.css?v=20261221170535">
 </head>
 <body>
 
@@ -18,6 +18,7 @@
 <section id="start" class="screen">
   <h1>ポーカー</h1>
   <p class="sub">6人卓・練習はキャッシュゲーム、実戦はトーナメント</p>
+  <div id="startBody" class="scrollArea">
   <div id="rankBox"></div>
   <div id="coinBox"></div>
   <button class="big" data-mode="practice">練習モード<small>毎ハンド100BBに自動補充・採点あり</small></button>
@@ -32,20 +33,21 @@
     <input id="keyInput" type="password" placeholder="poker-data を読む鍵（github_pat_…）" autocomplete="off">
     <div class="keyrow"><button id="btnKeyDel" class="ghost">鍵を消す</button><button id="btnKeySave" class="act call">保存</button></div>
   </div>
+  </div>
 </section>
 
 <!-- 分析 -->
 <!-- 実績 -->
 <section id="ach" class="screen hidden">
   <header><button id="btnAchBack" class="ghost">‹ 戻る</button><span>実績</span><span></span></header>
-  <div id="achBody"></div>
+  <div id="achBody" class="scrollArea"></div>
 </section>
 
 <!-- ミニゲーム（12/17） -->
 <section id="mini" class="screen hidden">
   <header><button id="btnMiniBack" class="ghost">‹ 戻る</button><span>ミニゲーム</span><span id="chCoins"></span></header>
   <div class="miniTabs"><button class="ghost pill" data-mg="chohan">丁半</button><button class="ghost pill" data-mg="vp">ビデオポーカー</button><button class="ghost pill" data-mg="draw">5カードドロー</button></div>
-  <div id="chPanel" class="chBody">
+  <div id="chPanel" class="chBody scrollArea">
     <p class="chRule">壺の中のサイコロ2つ。合計が偶数なら<b>丁</b>、奇数なら<b>半</b></p>
     <div class="chStage"><div id="chDice" class="chDice hide"></div><div id="chBowl" class="chBowl"></div><div id="chResult" class="hidden"></div></div>
     <p id="chMsg" class="chMsg">賭けるコインを選んで、丁か半を押す</p>
@@ -54,7 +56,7 @@
     <div class="chPick"><button class="act raise" data-pickch="丁">丁</button><button class="act call" data-pickch="半">半</button></div>
     <div id="chHist" class="chHist"></div>
   </div>
-  <div id="vpPanel" class="chBody hidden">
+  <div id="vpPanel" class="chBody scrollArea hidden">
     <div id="vpPay" class="vpPay"></div>
     <div class="vpStage"><div id="vpCards" class="vpCards"></div><div id="vpResult" class="hidden"></div></div>
     <p id="vpMsg" class="chMsg">賭けるコインを選んで「配る」</p>
@@ -62,7 +64,7 @@
     <p class="chNote">5枚配ったあと、残すカードを選んで1回だけ交換。J 以上のワンペアから払い戻し</p>
     <button id="vpGo" class="act raise vpGo">配る</button>
   </div>
-  <div id="drPanel" class="chBody hidden">
+  <div id="drPanel" class="chBody scrollArea hidden">
     <p class="chRule">常連5人と6人卓。アンティ 5、交換の前は 20 ずつ・後は 40 ずつ賭ける（レイズは3回まで）。交換は1回、0〜5枚。立つと残ったチップがコインに戻る</p>
     <div id="drLobby"></div>
   </div>
@@ -85,8 +87,8 @@
     <button class="ghost pill" data-sf="practice">練習</button>
     <button class="ghost pill" data-sf="real">トーナメント</button>
   </div>
-  <div id="statsBody"></div>
-  <p id="statsNote" class="status"></p>
+  <div id="statsScroll" class="scrollArea"><div id="statsBody"></div>
+  <p id="statsNote" class="status"></p></div>
 </section>
 
 <section id="hands" class="screen hidden">
@@ -95,12 +97,12 @@
     <button class="ghost pill" data-hsf="practice">練習</button>
     <button class="ghost pill" data-hsf="real">トーナメント</button>
   </div>
-  <div id="handsBody"></div>
+  <div id="handsBody" class="scrollArea"></div>
 </section>
 
 <section id="hand" class="screen hidden">
   <header><button id="btnHandBack" class="ghost">‹ 一覧</button><span id="handTitle"></span><span></span></header>
-  <div id="handBody"></div>
+  <div id="handBody" class="scrollArea"></div>
 </section>
 
 <!-- ゲーム画面 -->
@@ -178,11 +180,11 @@
   <button id="pickGo" class="act call">この相手で始める</button><button id="pickClose" class="act fold">やめる</button></div></div>
 <div id="tableBox" class="hidden"><div class="tableCard"><h3>卓を選ぶ</h3><div id="tableList"></div><button id="tableClose" class="act fold">やめる</button></div></div>
 <div id="toast" class="hidden"></div>
-<script src="courts.js?v=20261221161257"></script>
-<script src="faces.js?v=20261221161257"></script>
-<script src="roster.js?v=20261221161257"></script>
-<script src="reads.js?v=20261221161257"></script>
-<script src="app.js?v=20261221161257"></script>
-<script src="draw.js?v=20261221161257"></script>
+<script src="courts.js?v=20261221170535"></script>
+<script src="faces.js?v=20261221170535"></script>
+<script src="roster.js?v=20261221170535"></script>
+<script src="reads.js?v=20261221170535"></script>
+<script src="app.js?v=20261221170535"></script>
+<script src="draw.js?v=20261221170535"></script>
 </body>
 </html>

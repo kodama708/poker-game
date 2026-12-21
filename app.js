@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261221161257';
+const APP_VERSION = '20261221170535';
 // iPhone のホーム画面アプリは古い版を覚えていることがあるので、開いたときに新しい版があれば読み直す
 (async () => {
   try {
@@ -1483,7 +1483,7 @@ function hvExtra(key) {   // 分析画面から来たときだけの絞り込み
 function openHands(extraKey) {
   HV.extra = hvExtra(extraKey); HV.filter = 'all'; HV.shown = 30;
   $('stats').classList.add('hidden'); $('hand').classList.add('hidden'); $('hands').classList.remove('hidden');
-  renderHands(); window.scrollTo(0, 0);
+  renderHands(); $('handsBody').scrollTop = 0;
 }
 function renderHands() {
   const f = G.statsFilter || 'practice';
@@ -1582,7 +1582,7 @@ function openHand(i) {
     </div>
     ${secs.join('')}
     <div class="hvNav"><button data-hvn="-1" ${i <= 0 ? 'disabled' : ''}>‹ 新しいハンド</button><button data-hvn="1" ${i >= HV.list.length - 1 ? 'disabled' : ''}>古いハンド ›</button></div>`;
-  window.scrollTo(0, 0);
+  $('handBody').scrollTop = 0;
 }
 
 // =========================================================

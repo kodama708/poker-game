@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261221022830';
+const APP_VERSION = '20261221160328';
 // iPhone のホーム画面アプリは古い版を覚えていることがあるので、開いたときに新しい版があれば読み直す
 (async () => {
   try {
@@ -1286,51 +1286,152 @@ function tourStatsHTML(hands) {
     </div>
     <div class="placebars">${per.map((c, k) => `<div><i style="height:${Math.round(c / mx * 100)}%"></i><b>${c}</b><small>${k + 1}位</small></div>`).join('')}</div>`;
 }
+// ---- 分析画面（12/21 作り直し）：結論（次に直すこと）→ 根拠（通信簿・間違える手）→ 詳しい数字 ----
+// 上手い人の物差し：参加率・レイズ率・3ベット率は、ART/GTO の表どおりに6人全員が打つ卓を20万ハンド回して数えた値（tools/gto-stats.py）。
+// ショーダウンまで行く率は表から出せないので、BlackRain79 の6人卓の目安（人間相手のオンライン）。
+const AN_TARGET = {
+  vpip: { name: '参加率', t: 24, src: '表どおり', wide: ['少し広い', '広すぎ', '少し狭い', '狭すぎ'] },
+  pfr: { name: 'レイズ率', t: 19, src: '表どおり', wide: ['少し多い', '多すぎ', '少し少ない', '少なすぎ'] },
+  three: { name: '3ベット率', t: 9, src: '表どおり', wide: ['少し多い', '多すぎ', '少し少ない', '少なすぎ'] },
+  wtsd: { name: 'ショーダウンまで行く率', t: 27, src: '勝っている人の目安', wide: ['少し多い', '行きすぎ', '少し少ない', '降りすぎ'] },
+};
+const AN_MIN = 30;   // これより少ない回数では判断しない
+const AN_TITLE = { vpip: ['参加する手が広い', '参加する手が狭い'], pfr: ['レイズで入りすぎ', 'レイズで入る回数が少ない'], three: ['3ベットが多すぎ', '3ベットが少ない'], wtsd: ['ショーダウンまで行きすぎ', '降りるのが早すぎ'] };
+const PF_WHY = { '降りる手': 'フォールド', 'オールインする手': 'オールイン', 'コールする手': 'コール' };
+const AN_TIP = {
+  vpip: ['参加する手を絞る。席ごとの表の外の手は降りる。', '参加する手を広げる。特に後ろの席（CO・BTN）で。'],
+  pfr: ['レイズで入る手が多い。表で「混ぜる手」はコールや降りも使う。', '参加するときは、コールよりレイズで入る。'],
+  three: ['相手のレイズに、レイズし返す手を絞る。', '強い手と一部のブラフで、レイズし返す回数を増やす。'],
+  wtsd: ['フロップを見たハンドの多くで最後まで行っている。ターン・リバーで勝ち目の薄い手は、降りる場面を増やす。', '降りるのが早すぎる。勝ち目のある手は最後まで見る。'],
+};
+function anJudge(key, a, b) {
+  const T = AN_TARGET[key];
+  if (b < AN_MIN) return { key, T, v: b ? Math.round(a / b * 100) : null, n: b, few: true, sev: 0 };
+  const v = a / b * 100, r = v / T.t, hi = r >= 1, d = Math.abs(Math.log(r));
+  const sev = d < Math.log(1.12) ? 0 : d < Math.log(1.35) ? 1 : 2;
+  const word = sev === 0 ? 'ちょうどいい' : T.wide[(hi ? 0 : 2) + (sev - 1)];
+  return { key, T, v: Math.round(v), n: b, hi, sev, d, word };
+}
+const AN_POS = new Set(['UTG', 'HJ', 'CO', 'BTN', 'SB', 'BB']);
+const AN_ACT = { RFI: 'レイズ', call: 'コール', fold: 'フォールド', '3bet': '3ベット', '4bet': '4ベット', '5bet': '5ベット', '6bet': '6ベット' };
+function spotJa(spot) {   // 'BB|HJ_RFI_BTN_call' → 'HJ レイズ → BTN コール'
+  const h = (spot || '').split('|')[1] || '';
+  if (!h) return '最初に参加する場面';
+  const out = []; let cur = null;
+  for (const t of h.split('_')) {
+    if (AN_POS.has(t)) { cur = [t]; out.push(cur); }
+    else if (cur && t !== 'small') cur.push(AN_ACT[t] || t);
+  }
+  return out.map(x => x.join(' ')).join(' → ') + ' のあと';
+}
+function frTxt(fr) {
+  const r = fr.raise || 0, c = fr.call || 0, f = Math.max(0, 1 - r - c);
+  return [['レイズ', r], ['コール', c], ['フォールド', f]].filter(x => x[1] >= 0.005).sort((x, y) => y[1] - x[1]).map(([k, v]) => `${k} ${Math.round(v * 100)}%`).join('・');
+}
+function missRows(hands) {
+  const g = {};
+  for (const h of hands) for (const x of (h.grades || (h.grade ? [h.grade] : []))) {
+    if (!x || x.mark !== '✕' || x.spot === 'sim' || !x.hand) continue;
+    const k = x.pos + ' ' + x.hand; (g[k] = g[k] || []).push(x);
+  }
+  return Object.entries(g).sort((a, b) => b[1].length - a[1].length).slice(0, 5).map(([k, xs]) => {
+    const most = (arr, f) => { const c = {}; for (const a of arr) c[f(a)] = (c[f(a)] || 0) + 1; return Object.entries(c).sort((a, b) => b[1] - a[1])[0][0]; };
+    // プッシュ・オア・フォールドの採点（持ち点が少ないとき）は、表の割合の代わりに「降りる手」などで記録している
+    const isPF = (x) => x.spot === 'pushfold';
+    const sk = (x) => isPF(x) ? 'pf:' + (x.scene || '') : x.spot;
+    const tab = (x) => isPF(x) ? (PF_WHY[x.why] || x.why || '—') : frTxt(x.fr || {});
+    const youJa = (x) => isPF(x) && x.kind === 'raise' ? 'オールイン' : (ACT_JA[x.kind] || x.kind);
+    const top = xs.find(x => sk(x) === most(xs, sk));
+    const spots = {}; for (const x of xs) (spots[sk(x)] = spots[sk(x)] || []).push(x);
+    return { pos: xs[0].pos, hand: xs[0].hand, n: xs.length, you: most(xs, youJa), table: tab(top).split('・')[0],
+      detail: Object.values(spots).sort((a, b) => b.length - a.length).map(ys => ({ ja: isPF(ys[0]) ? (ys[0].scene || '持ち点が少ない場面') : spotJa(ys[0].spot), fr: tab(ys[0]), you: [...new Set(ys.map(youJa))].join('・'), n: ys.length })) };
+  });
+}
+function anBar(j, max) {
+  if (j.v == null) return '';
+  const pos = (v) => clamp(v, 0, max) / max * 100;
+  const cls = j.few ? 'few' : j.sev === 0 ? 'good' : j.sev === 1 ? 'warn' : 'bad';
+  return `<div class="anStat">
+      <div class="anStatTop"><span>${j.T.name}</span><span><b>${j.v}%</b><em class="${cls}">${j.few ? 'まだ少ない' : j.word}</em></span></div>
+      <div class="anTrack"><i class="anGoal" style="left:${pos(j.T.t)}%"></i><i class="anDot ${cls}" style="left:${pos(j.v)}%"></i></div>
+      <small>${j.T.src} ${j.T.t}%${j.few ? `（まだ ${j.n} 回なので判定しない）` : ''}</small>
+    </div>`;
+}
+function markBar(m, n) {
+  const w = (k) => n ? m[k] / n * 100 : 0;
+  return `<div class="anMarks"><i class="g" style="width:${w('◎')}%"></i><i class="o" style="width:${w('○')}%"></i><i class="b" style="width:${w('✕')}%"></i></div>
+    <div class="anMarkTxt"><span>◎ ${pcTxt(m['◎'], n)}</span><span>○ ${pcTxt(m['○'], n)}</span><span>✕ ${pcTxt(m['✕'], n)}</span></div>`;
+}
 function renderStats() {
-  const f = G.statsFilter || 'all';
+  const f = G.statsFilter || 'practice';
   document.querySelectorAll('[data-sf]').forEach(b => b.classList.toggle('on', b.dataset.sf === f));
-  const hands = (G.statsHands || []).filter(h => f === 'all' || h.mode === f);
+  const hands = (G.statsHands || []).filter(h => h.mode === f);
   const S = analyze(hands);
-  if (!S.n) { $('statsBody').innerHTML = '<p class="status">まだ記録がありません。遊ぶと、1ハンドごとに記録されます。</p>'; return; }
+  if (!S.n) { $('statsBody').innerHTML = `<p class="status">${f === 'real' ? 'トーナメント' : '練習'}の記録がまだありません。遊ぶと、1ハンドごとに記録されます。</p>`; return; }
+  // 表は100BB の前提なので、トーナメントは持ち点 25BB 以上のハンドだけで比べる（短いときはプッシュ・オア・フォールド）
+  const deep = f === 'real' ? hands.filter(h => !h.hero || !h.blinds || h.hero.start / h.blinds[1] >= SHORT_BB) : hands;
+  const D = f === 'real' ? analyze(deep) : S;
+  const J = { vpip: anJudge('vpip', D.vpip, D.n), pfr: anJudge('pfr', D.pfr, D.n), three: anJudge('three', D.did3, D.opp3), wtsd: anJudge('wtsd', D.wtsd, D.sawFlop) };
+  const flags = Object.values(J).filter(j => !j.few && j.sev > 0).sort((a, b) => b.d - a.d).slice(0, 2);
+  const fixHTML = flags.length ? flags.map((j, i) => `<div class="anFix ${i ? '' : 'first'}">
+      <small>${i ? '2' : '1　一番の弱点'}</small>
+      <b class="anFixT">${AN_TITLE[j.key][j.hi ? 0 : 1]}</b>
+      <div class="anFixV"><span>${j.v}%</span><em>${j.T.src} ${j.T.t}%</em></div>
+      <p>${AN_TIP[j.key][j.hi ? 0 : 1]}</p>
+    </div>`).join('') : `<div class="anFix"><b class="anFixT">大きく外れている数字はありません</b><p>下の「よく間違える手」から直していきましょう。</p></div>`;
+  const misses = missRows(hands);
+  const missHTML = misses.length ? `<div class="anMiss">
+      <div class="anMissHead"><span>手・席</span><span>あなた</span><span>表では</span><span>✕</span></div>
+      ${misses.map(m => `<details><summary><span><b>${m.hand}</b><small>${m.pos}</small></span><span class="minus">${m.you}</span><span class="plus">${m.table}</span><span class="n">${m.n}</span></summary>
+        ${m.detail.map(d => `<div class="anMissD"><small>${d.ja}（✕ ${d.n}回）</small><div>表：${d.fr}</div><div>あなた：${d.you}</div></div>`).join('')}
+      </details>`).join('')}
+    </div>` : '<p class="status">まだありません</p>';
   const vp = pc(S.vpip, S.n), ratio = S.vpip ? S.pfr / S.vpip : 0;
-  // 自分の型（相手の型と同じ2つの軸。境目は仮：参加率25%、参加したときのレイズの割合60%）
   const loose = vp >= 25, aggr = ratio >= 0.6;
   const type = loose ? (aggr ? '荒らす' : 'ついてくる') : (aggr ? '堅実' : '慎重');
+  const typeTxt = { 荒らす: '広く参加し、入るときはレイズが多い。', ついてくる: '広く参加し、コールで入ることが多い。', 堅実: '参加は絞り、入るときはレイズが多い。', 慎重: '参加は絞り、コールで入ることが多い。' }[type];
+  const x = clamp(clamp(vp, 0, 60) / 60 * 100, 8, 92), y = clamp((1 - clamp(ratio, 0, 1)) * 100, 10, 90);
   const af = S.calls ? (S.aggr / S.calls).toFixed(1) : (S.aggr ? '∞' : '—');
-  const bb100 = (S.net / S.n * 100).toFixed(1);
-  const x = clamp(clamp(vp, 0, 60) / 60 * 100, 5, 95), y = clamp((1 - clamp(ratio, 0, 1)) * 100, 8, 88);
-  const misses = Object.entries(S.misses).sort((a, b) => b[1] - a[1]).slice(0, 5);
-  $('statsBody').innerHTML = tourStatsHTML(hands) + `
-    <div class="sgrid">
-      <div class="scard"><small>ハンド数</small><b>${S.n}</b></div>
-      <div class="scard"><small>収支</small><b class="${S.net >= 0 ? 'plus' : 'minus'}">${S.net >= 0 ? '+' : ''}${(Math.round(S.net * 10) / 10)}BB</b><small>100ハンドあたり ${bb100}BB</small></div>
-      <div class="scard"><small>参加率（VPIP）</small><b>${pcTxt(S.vpip, S.n)}</b></div>
-      <div class="scard"><small>レイズ率（PFR）</small><b>${pcTxt(S.pfr, S.n)}</b></div>
-      <div class="scard"><small>3ベット率</small><b>${pcTxt(S.did3, S.opp3)}</b><small>機会 ${S.opp3}回</small></div>
-      <div class="scard"><small>強気さ（フロップ以降）</small><b>${af}</b><small>ベット・レイズ ÷ コール</small></div>
-      <div class="scard"><small>ショーダウンまで行く率</small><b>${pcTxt(S.wtsd, S.sawFlop)}</b><small>フロップを見た ${S.sawFlop}回のうち</small></div>
-      <div class="scard"><small>ショーダウンでの勝率</small><b>${pcTxt(S.wsd, S.wtsd)}</b></div>
+  const bb100 = (S.net / S.n * 100).toFixed(1), net = (S.net >= 0 ? '+' : '') + (Math.round(S.net * 10) / 10);
+  $('statsBody').innerHTML = `
+    <h3 class="anH">次に直すこと</h3>
+    ${fixHTML}
+    <h3>よく間違える手<small>✕ が多い順。押すと場面ごとの表が出る</small></h3>
+    ${missHTML}
+    <h3>数字の通信簿<small>金色の線＝上手い人の物差し。点があなた</small></h3>
+    <div class="anCard">
+      ${anBar(J.vpip, 60)}${anBar(J.pfr, 60)}${anBar(J.three, 60)}${anBar(J.wtsd, 60)}
+      <div class="anRow"><span>ショーダウンでの勝率</span><span><b>${pcTxt(S.wsd, S.wtsd)}</b><em>目安はまだ</em></span></div>
+      <div class="anRow"><span>強気さ（フロップ以降）</span><span><b>${af}</b><em>目安はまだ</em></span></div>
+      ${f === 'real' ? `<small class="anNote">表は持ち点100BBの前提なので、持ち点 25BB 以上の ${D.n} ハンドで比べています</small>` : ''}
     </div>
-    <h3>あなたの型：${type}${S.n < 50 ? '<small>（まだ ' + S.n + 'ハンドなので目安）</small>' : ''}</h3>
-    <div class="tmap">
-      <div class="q tl">堅実</div><div class="q tr">荒らす</div><div class="q bl">慎重</div><div class="q br">ついてくる</div>
-      <div class="dot" style="left:${x}%;top:${y}%"></div>
-      <span class="ax axx">← タイト　参加率　ルース →</span><span class="ax axy">↑ 強気</span>
+    <h3>採点</h3>
+    <div class="anCard">
+      <div class="anRow"><span>プリフロップ（表と比べて）</span><span class="mut">${S.graded.toLocaleString()} 回</span></div>
+      ${S.graded ? markBar(S.marks, S.graded) : '<small class="anNote">まだありません</small>'}
+      <div class="anRow" style="margin-top:12px"><span>フロップ以降（目安・このアプリの相手に対して）</span><span class="mut">${S.simGraded.toLocaleString()} 回</span></div>
+      ${S.simGraded ? markBar(S.simMarks, S.simGraded) : '<small class="anNote">まだありません</small>'}
     </div>
-    <p class="status">横は参加率（0〜60%）、縦は「参加したときにレイズで入った割合」。境目（参加率25%・レイズの割合60%）は仮の数字です。</p>
-    <h3>採点（表と比べて）</h3>
-    ${S.graded ? `<div class="sgrid three">
-      <div class="scard"><small>◎</small><b class="plus">${S.marks['◎']}</b><small>${pcTxt(S.marks['◎'], S.graded)}</small></div>
-      <div class="scard"><small>○</small><b>${S.marks['○']}</b><small>${pcTxt(S.marks['○'], S.graded)}</small></div>
-      <div class="scard"><small>✕</small><b class="minus">${S.marks['✕']}</b><small>${pcTxt(S.marks['✕'], S.graded)}</small></div>
+    ${f === 'real' ? tourStatsHTML(hands) : ''}
+    <h3>あなたの型${S.n < 50 ? '<small>（まだ ' + S.n + 'ハンドなので目安）</small>' : ''}</h3>
+    <div class="anCard anType">
+      <div class="anMini"><i class="dot" style="left:${x}%;top:${y}%"></i></div>
+      <div><b>${type}</b><p>${typeTxt}</p></div>
     </div>
-    <p class="status">間違えやすい手：${misses.length ? misses.map(([k, n]) => `${k}（${n}回）`).join('、') : 'まだありません'}</p>` : '<p class="status">まだ採点された行動がありません</p>'}
-    <h3>目安の採点（フロップ以降・このアプリの相手に対して）</h3>
-    ${S.simGraded ? `<div class="sgrid three">
-      <div class="scard"><small>◎</small><b class="plus">${S.simMarks['◎']}</b><small>${pcTxt(S.simMarks['◎'], S.simGraded)}</small></div>
-      <div class="scard"><small>○</small><b>${S.simMarks['○']}</b><small>${pcTxt(S.simMarks['○'], S.simGraded)}</small></div>
-      <div class="scard"><small>✕</small><b class="minus">${S.simMarks['✕']}</b><small>${pcTxt(S.simMarks['✕'], S.simGraded)}</small></div>
-    </div>` : '<p class="status">まだありません</p>'}`;
+    <details class="anAll"><summary>すべての数字を見る</summary>
+      <div class="sgrid">
+        <div class="scard"><small>ハンド数</small><b>${S.n}</b></div>
+        <div class="scard"><small>収支</small><b class="${S.net >= 0 ? 'plus' : 'minus'}">${net}BB</b><small>100ハンドあたり ${bb100}BB</small></div>
+        <div class="scard"><small>参加率（VPIP）</small><b>${pcTxt(S.vpip, S.n)}</b></div>
+        <div class="scard"><small>レイズ率（PFR）</small><b>${pcTxt(S.pfr, S.n)}</b></div>
+        <div class="scard"><small>3ベット率</small><b>${pcTxt(S.did3, S.opp3)}</b><small>機会 ${S.opp3}回</small></div>
+        <div class="scard"><small>強気さ（フロップ以降）</small><b>${af}</b><small>ベット・レイズ ÷ コール</small></div>
+        <div class="scard"><small>ショーダウンまで行く率</small><b>${pcTxt(S.wtsd, S.sawFlop)}</b><small>フロップを見た ${S.sawFlop}回のうち</small></div>
+        <div class="scard"><small>ショーダウンでの勝率</small><b>${pcTxt(S.wsd, S.wtsd)}</b></div>
+      </div>
+      <p class="status">型の境目（参加率25%・参加したときのレイズの割合60%）は仮の数字です。</p>
+    </details>
+    <p class="anFoot">収支 ${net}BB（100ハンドあたり ${bb100}BB）・${S.n.toLocaleString()} ハンド</p>`;
 }
 
 // =========================================================

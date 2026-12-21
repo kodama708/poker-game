@@ -739,3 +739,57 @@ body.mode-real #game #score{display:none}
 .seat.me .eqtag.swap{animation:eqSwapMe .7s ease-out both}
 @keyframes eqSwapMe{0%{transform:translateX(-50%) scale(1.6);box-shadow:0 0 0 0 rgba(255,236,170,.9)}60%{transform:translateX(-50%) scale(.95)}100%{transform:translateX(-50%) scale(1);box-shadow:0 0 0 12px rgba(255,236,170,0)}}
 #table.champing .sdBox,#table.champing .potBox{opacity:0;transition:opacity .3s}
+
+/* =========================================================
+   分析画面（12/21 作り直し）：結論 → 根拠 → 詳しい数字
+   ========================================================= */
+.sfilter .pill{flex:1;min-height:40px;font-size:14px}
+#stats h3.anH{font-size:19px;color:var(--gold2);margin-top:14px}
+.anFix{background:var(--panel);border-radius:14px;padding:14px 16px;margin-bottom:10px}
+.anFix.first{background:#2a1f17;border:1px solid #8a5a3c}
+.anFix small{display:block;font-size:12px;font-weight:700;color:var(--muted)}
+.anFix.first small{color:#f0a58f}
+.anFixT{display:block;font-size:18px;margin-top:4px}
+.anFix.first .anFixT{font-size:21px}
+.anFixV{display:flex;align-items:baseline;gap:10px;margin-top:4px}
+.anFixV span{font-size:26px;font-weight:800;color:#f0806b}
+.anFix.first .anFixV span{font-size:32px}
+.anFixV em{font-style:normal;font-size:13px;color:var(--muted)}
+.anFix p{margin:6px 0 0;font-size:14px;line-height:1.65}
+.anMiss{background:var(--panel);border-radius:12px;overflow:hidden}
+.anMissHead,.anMiss summary{display:grid;grid-template-columns:62px 1fr 1fr 30px;gap:6px;align-items:center;padding:8px 12px}
+.anMissHead{font-size:11px;color:var(--muted);border-bottom:1px solid #2c3a34}
+.anMiss summary{list-style:none;min-height:48px;font-size:14px;cursor:pointer;border-bottom:1px solid #22302a}
+.anMiss summary::-webkit-details-marker{display:none}
+.anMiss summary small{display:block;font-size:11px;color:var(--muted)}
+.anMiss summary .n{text-align:right;font-weight:700}
+.anMiss details[open] summary{background:rgba(216,178,90,.08)}
+.anMissD{padding:8px 14px 10px 74px;font-size:13px;line-height:1.6;border-bottom:1px solid #22302a}
+.anMissD small{display:block;color:var(--muted);font-size:11px}
+.anCard{background:var(--panel);border-radius:12px;padding:14px}
+.anStat{margin-bottom:16px}
+.anStatTop,.anRow{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:14px}
+.anStatTop em,.anRow em{font-style:normal;font-size:12px;margin-left:8px;color:var(--muted)}
+.anRow .mut{color:var(--muted);font-size:12px;white-space:nowrap}
+.anRow + .anRow{margin-top:8px}
+.anStat small,.anNote{display:block;font-size:11px;color:var(--muted);margin-top:6px}
+em.good{color:#8fd69c !important} em.warn{color:#e8a85a !important} em.bad{color:#f0806b !important}
+.anTrack{position:relative;height:8px;background:#2c3a34;border-radius:4px;margin-top:8px}
+.anGoal{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1.5px;background:var(--gold);border-radius:2px}
+.anDot{position:absolute;top:-4px;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:var(--gold2)}
+.anDot.warn{background:#e8a85a} .anDot.bad{background:#f0806b} .anDot.few{background:#6b746c}
+.anMarks{display:flex;height:12px;border-radius:6px;overflow:hidden;margin-top:6px;background:#2c3a34}
+.anMarks .g{background:#5fb873} .anMarks .o{background:#b9b29f} .anMarks .b{background:#e0614f}
+.anMarkTxt{display:flex;gap:14px;font-size:12px;margin-top:4px;color:#d8d1c0}
+.anType{display:flex;gap:14px;align-items:center}
+.anType b{font-size:19px;color:var(--gold2)}
+.anType p{margin:4px 0 0;font-size:13px;line-height:1.6}
+.anMini{position:relative;flex:0 0 80px;height:80px;border:1px solid #2c3a34;border-radius:8px;
+  background-image:linear-gradient(#2c4436,#2c4436),linear-gradient(#2c4436,#2c4436);
+  background-size:1px 100%,100% 1px;background-position:41.7% 0,0 40%;background-repeat:no-repeat}
+.anMini .dot{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent)}
+.anAll{margin-top:18px}
+.anAll summary{list-style:none;text-align:center;min-height:46px;line-height:46px;border:1px solid #3a4a43;border-radius:12px;color:#d8cfb8;font-size:14px;cursor:pointer;margin-bottom:10px}
+.anAll summary::-webkit-details-marker{display:none}
+.anAll summary::after{content:' ▾'} .anAll[open] summary::after{content:' ▴'}
+.anFoot{text-align:center;font-size:12px;color:var(--muted);margin:16px 0 0}

@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261221170535';
+const APP_VERSION = '20261221171803';
 // iPhone のホーム画面アプリは古い版を覚えていることがあるので、開いたときに新しい版があれば読み直す
 (async () => {
   try {
@@ -1013,7 +1013,7 @@ function localHands() {
   const all = [].concat(...Object.values(getHandCache()), getPending()); const seen = new Set();
   return all.filter(h => h && h.result && !seen.has(h.id) && seen.add(h.id)).sort((a, b) => (a.t < b.t ? -1 : 1));
 }
-function updateAchBtn() { let n = 0; try { n = Object.keys(JSON.parse(lsGet(LS_ACH) || '{}')).length; } catch (e) { } const b = $('btnAch'); if (b) b.innerHTML = `実績<small>${n} / ${ACH.length} 個</small>`; }
+function updateAchBtn() { let n = 0; try { n = Object.keys(JSON.parse(lsGet(LS_ACH) || '{}')).length; } catch (e) { } const b = $('btnAch'); if (b) { const sm = b.querySelector('small'); if (sm) sm.textContent = `実績 ${n}/${ACH.length}`; } }
 function showAch() {
   let got = {}; try { got = JSON.parse(lsGet(LS_ACH) || '{}'); } catch (e) { }
   const groups = [...new Set(ACH.map(a => a[1]))];
@@ -2494,9 +2494,11 @@ function render() {
 // =========================================================
 // ボタンの割り当て
 // =========================================================
-$('btnKey').onclick = () => $('keyBox').classList.toggle('hidden');
-$('btnKeySave').onclick = () => { const v = $('keyInput').value.trim(); if (!v) return; lsSet(LS_TOKEN, v); $('keyInput').value = ''; $('keyBox').classList.add('hidden'); loadTable(true); };
-$('btnKeyDel').onclick = () => { lsDel(LS_TOKEN); lsDel(LS_TABLE); PREFLOP = null; $('keyBox').classList.add('hidden'); updateTableStatus(); };
+$('btnMenu').onclick = () => $('menuBox').classList.remove('hidden');
+$('menuClose').onclick = () => $('menuBox').classList.add('hidden');
+$('menuBox').onclick = (e) => { if (e.target.id === 'menuBox') $('menuBox').classList.add('hidden'); };
+$('btnKeySave').onclick = () => { const v = $('keyInput').value.trim(); if (!v) return; lsSet(LS_TOKEN, v); $('keyInput').value = ''; loadTable(true); };
+$('btnKeyDel').onclick = () => { lsDel(LS_TOKEN); lsDel(LS_TABLE); PREFLOP = null; updateTableStatus(); };
 loadTable(false);
 updatePendingLabel(); sendPending().then(rebuildBook, rebuildBook);   // 送ってから、GitHub の記録で常連の集計を作り直す
 $('btnStats').onclick = showStats;

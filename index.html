@@ -10,30 +10,41 @@
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="manifest" href="manifest.json">
 <title>ポーカー</title>
-<link rel="stylesheet" href="style.css?v=20261221170535">
+<link rel="stylesheet" href="style.css?v=20261221171803">
 </head>
 <body>
 
 <!-- モード選択 -->
 <section id="start" class="screen">
-  <h1>ポーカー</h1>
-  <p class="sub">6人卓・練習はキャッシュゲーム、実戦はトーナメント</p>
-  <div id="startBody" class="scrollArea">
-  <div id="rankBox"></div>
-  <div id="coinBox"></div>
-  <button class="big" data-mode="practice">練習モード<small>毎ハンド100BBに自動補充・採点あり</small></button>
-  <button class="big" data-mode="real">実戦モード（トーナメント）<small>補充なし・10ハンドごとにブラインドが上がる・最後の1人まで</small></button>
-  <button id="btnStats" class="big">分析を見る<small>自分がどういうプレイヤーか</small></button>
-  <button id="btnAch" class="big">実績<small></small></button>
-  <button id="btnMini" class="big">ミニゲーム<small>コインを賭けて遊ぶ（丁半）</small></button>
-  <p id="pendingStart" class="status"></p>
-  <p id="tableStatus" class="status"></p>
-  <button id="btnKey" class="ghost pill keybtn">表の鍵を設定する</button>
-  <div id="keyBox" class="hidden keybox">
-    <input id="keyInput" type="password" placeholder="poker-data を読む鍵（github_pat_…）" autocomplete="off">
-    <div class="keyrow"><button id="btnKeyDel" class="ghost">鍵を消す</button><button id="btnKeySave" class="act call">保存</button></div>
+  <!-- ホーム（12/21）：上の帯＝コインとメニュー、真ん中＝段級位と小さなアイコン、下＝遊ぶボタン（実戦を大きく） -->
+  <div class="homeTop">
+    <div id="coinBox" class="coinPill"></div>
+    <span id="pendingStart" class="homePend"></span>
+    <button id="btnMenu" class="roundBtn" aria-label="メニュー"><svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button>
   </div>
+  <div class="homeMid">
+    <div id="rankBox"></div>
+    <div class="homeIcons">
+      <button id="btnStats" class="homeIcon"><span class="hiC"><svg viewBox="0 0 24 24"><path d="M5 20V12M10 20V6M15 20v-9M20 20V4M3 20h19"/></svg></span><small>分析</small></button>
+      <button id="btnAch" class="homeIcon"><span class="hiC"><svg viewBox="0 0 24 24"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3M12 14v4M8 20h8"/></svg></span><small>実績</small></button>
+      <button id="btnMini" class="homeIcon"><span class="hiC"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.2" class="dot"/><circle cx="15" cy="15" r="1.2" class="dot"/><circle cx="15" cy="9" r="1.2" class="dot"/><circle cx="9" cy="15" r="1.2" class="dot"/></svg></span><small>ミニゲーム</small></button>
+    </div>
   </div>
+  <div class="homePlay">
+    <button class="playBig" data-mode="real"><b>実戦</b><span>トーナメント</span><i class="playSuit">♠</i></button>
+    <button class="playSmall" data-mode="practice"><b>練習</b></button>
+  </div>
+  <!-- メニュー（≡）：普段使わない設定はここにしまう -->
+  <div id="menuBox" class="hidden"><div class="tableCard menuCard">
+    <h3>メニュー</h3>
+    <p class="menuH">採点に使う表</p>
+    <p id="tableStatus" class="status"></p>
+    <div id="keyBox" class="keybox">
+      <input id="keyInput" type="password" placeholder="poker-data を読む鍵（github_pat_…）" autocomplete="off">
+      <div class="keyrow"><button id="btnKeyDel" class="ghost">鍵を消す</button><button id="btnKeySave" class="act call">保存</button></div>
+    </div>
+    <button id="menuClose" class="act fold">閉じる</button>
+  </div></div>
 </section>
 
 <!-- 分析 -->
@@ -180,11 +191,11 @@
   <button id="pickGo" class="act call">この相手で始める</button><button id="pickClose" class="act fold">やめる</button></div></div>
 <div id="tableBox" class="hidden"><div class="tableCard"><h3>卓を選ぶ</h3><div id="tableList"></div><button id="tableClose" class="act fold">やめる</button></div></div>
 <div id="toast" class="hidden"></div>
-<script src="courts.js?v=20261221170535"></script>
-<script src="faces.js?v=20261221170535"></script>
-<script src="roster.js?v=20261221170535"></script>
-<script src="reads.js?v=20261221170535"></script>
-<script src="app.js?v=20261221170535"></script>
-<script src="draw.js?v=20261221170535"></script>
+<script src="courts.js?v=20261221171803"></script>
+<script src="faces.js?v=20261221171803"></script>
+<script src="roster.js?v=20261221171803"></script>
+<script src="reads.js?v=20261221171803"></script>
+<script src="app.js?v=20261221171803"></script>
+<script src="draw.js?v=20261221171803"></script>
 </body>
 </html>

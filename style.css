@@ -861,3 +861,45 @@ body{position:fixed;inset:0;padding:calc(env(safe-area-inset-top) + 16px) 0 env(
 #stats,#ach,#hands,#hand{padding-bottom:0}
 #hands,#hand{padding-left:14px;padding-right:14px}
 #draw{height:100%;min-height:0}
+
+/* ホーム画面（12/21）：エッジポーカーのホームを参考に、説明文をなくして役割で大きさを分ける
+   上の帯（コイン・メニュー）→ 真ん中の主役（段級位）と小さな丸いアイコン → 下に遊ぶボタン（実戦を大きく） */
+#start{padding:0 16px 12px;gap:0}
+.homeTop{flex:0 0 auto;display:flex;align-items:center;gap:8px;height:44px}
+.coinPill{display:flex;align-items:center;gap:6px;height:34px;padding:0 14px;border-radius:17px;
+  background:linear-gradient(#21180f,#140f0b);border:1px solid rgba(216,178,90,.4);font-size:12px;color:#c9b58a;margin:0}
+.coinPill b{font-size:16px;color:var(--gold2)}
+.homePend{flex:1;min-width:0;font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+.roundBtn{flex:0 0 40px;width:40px;height:40px;margin-left:auto;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(#21180f,#140f0b);border:1px solid rgba(216,178,90,.4)}
+.roundBtn svg{width:22px;height:22px;fill:none;stroke:var(--gold2);stroke-width:2;stroke-linecap:round}
+.homeMid{flex:1 1 0;min-height:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:22px}
+#start #rankBox{width:min(78%,300px);padding:22px 18px 18px;border-radius:20px;border-color:rgba(216,178,90,.55);
+  box-shadow:0 10px 30px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.06)}
+#start #rankBox small{font-size:12px}
+#start .rankName{font-size:52px;line-height:1.25}
+#start .rankBar{height:10px;border-radius:5px;margin:10px 4px 6px}
+#start .rankPts{font-size:12px}
+.homeIcons{display:flex;justify-content:center;gap:22px}
+.homeIcon{background:none;padding:0;display:flex;flex-direction:column;align-items:center;gap:6px;width:72px}
+.hiC{width:60px;height:60px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(#2a1f14,#150f0a);border:2px solid #b38a3e;box-shadow:0 4px 10px rgba(0,0,0,.5)}
+.hiC svg{width:28px;height:28px;fill:none;stroke:var(--gold2);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.hiC svg .dot{fill:var(--gold2);stroke:none}
+.homeIcon small{font-size:11px;color:#c9b58a;white-space:nowrap}
+.homePlay{flex:0 0 auto;display:flex;flex-direction:column;gap:10px}
+.playBig{position:relative;overflow:hidden;height:104px;border-radius:20px;text-align:left;padding:0 24px;
+  display:flex;flex-direction:column;justify-content:center;
+  background:linear-gradient(135deg,#7a1d1d,#3e0d0f);border:1px solid rgba(216,178,90,.6);
+  box-shadow:0 8px 22px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.12)}
+.playBig b{font:700 30px/1.2 "Hiragino Mincho ProN","Yu Mincho",Georgia,serif;color:var(--gold2);letter-spacing:.12em}
+.playBig span{font-size:12px;color:#e7cfa0;letter-spacing:.15em;margin-top:2px}
+.playSuit{position:absolute;right:14px;top:50%;transform:translateY(-50%) rotate(-12deg);font-style:normal;font-size:92px;line-height:1;color:rgba(243,220,154,.16)}
+.playSmall{height:56px;border-radius:16px;background:linear-gradient(135deg,#1d4a33,#0f2a1d);border:1px solid rgba(216,178,90,.45);
+  box-shadow:0 6px 16px rgba(0,0,0,.5)}
+.playSmall b{font-size:18px;color:var(--gold2);letter-spacing:.2em}
+#menuBox{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(5,4,3,.72);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+.menuCard{display:flex;flex-direction:column;gap:10px}
+.menuCard h3{margin:0}
+.menuH{margin:4px 0 0;font-size:12px;color:var(--gold2);letter-spacing:.1em}
+.menuCard .status{margin:0;line-height:1.5}

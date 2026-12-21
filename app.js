@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261221160328';
+const APP_VERSION = '20261221161257';
 // iPhone のホーム画面アプリは古い版を覚えていることがあるので、開いたときに新しい版があれば読み直す
 (async () => {
   try {
@@ -1378,12 +1378,14 @@ function renderStats() {
       <b class="anFixT">${AN_TITLE[j.key][j.hi ? 0 : 1]}</b>
       <div class="anFixV"><span>${j.v}%</span><em>${j.T.src} ${j.T.t}%</em></div>
       <p>${AN_TIP[j.key][j.hi ? 0 : 1]}</p>
+      ${j.hi && (j.key === 'wtsd' || j.key === 'three') ? `<button class="anLink" data-hf="${j.key === 'wtsd' ? 'sdlose' : 'three'}">当てはまるハンドを見る ›</button>` : ''}
     </div>`).join('') : `<div class="anFix"><b class="anFixT">大きく外れている数字はありません</b><p>下の「よく間違える手」から直していきましょう。</p></div>`;
   const misses = missRows(hands);
   const missHTML = misses.length ? `<div class="anMiss">
       <div class="anMissHead"><span>手・席</span><span>あなた</span><span>表では</span><span>✕</span></div>
       ${misses.map(m => `<details><summary><span><b>${m.hand}</b><small>${m.pos}</small></span><span class="minus">${m.you}</span><span class="plus">${m.table}</span><span class="n">${m.n}</span></summary>
         ${m.detail.map(d => `<div class="anMissD"><small>${d.ja}（✕ ${d.n}回）</small><div>表：${d.fr}</div><div>あなた：${d.you}</div></div>`).join('')}
+        <button class="anLink anMissL" data-hf="miss:${m.pos} ${m.hand}">このハンドを見返す ›</button>
       </details>`).join('')}
     </div>` : '<p class="status">まだありません</p>';
   const vp = pc(S.vpip, S.n), ratio = S.vpip ? S.pfr / S.vpip : 0;
@@ -1394,6 +1396,7 @@ function renderStats() {
   const af = S.calls ? (S.aggr / S.calls).toFixed(1) : (S.aggr ? '∞' : '—');
   const bb100 = (S.net / S.n * 100).toFixed(1), net = (S.net >= 0 ? '+' : '') + (Math.round(S.net * 10) / 10);
   $('statsBody').innerHTML = `
+    <button class="anOpen" data-hf="">ハンドを見返す ›</button>
     <h3 class="anH">次に直すこと</h3>
     ${fixHTML}
     <h3>よく間違える手<small>✕ が多い順。押すと場面ごとの表が出る</small></h3>
@@ -1432,6 +1435,154 @@ function renderStats() {
       <p class="status">型の境目（参加率25%・参加したときのレイズの割合60%）は仮の数字です。</p>
     </details>
     <p class="anFoot">収支 ${net}BB（100ハンドあたり ${bb100}BB）・${S.n.toLocaleString()} ハンド</p>`;
+}
+
+// =========================================================
+// ハンドを見返す（12/21）：一覧（絞り込み）→ 1ハンドの画面（ラウンドごとの行動・採点・✕ の理由）
+// =========================================================
+const HV = { filter: 'all', extra: null, list: [], shown: 30, idx: -1 };
+const ST_JA = ['プリフロップ', 'フロップ', 'ターン', 'リバー'];
+const SUIT_OF = { s: 0, h: 1, d: 2, c: 3 };
+function chipCard(c, big) {   // 'Jd' → 小さな白いカード
+  const s = SUIT_OF[c[1]], red = s === 1 || s === 2;
+  return `<b class="hvC ${big ? 'big' : ''} ${red ? 'r' : ''}">${c[0] === 'T' ? '10' : c[0]}${SUITS[s]}</b>`;
+}
+function boardTxt(cs) { return cs.map(c => { const s = SUIT_OF[c[1]]; return `<b class="${s === 1 || s === 2 ? 'r' : ''}">${c[0] === 'T' ? '10' : c[0]}${SUITS[s]}</b>`; }).join(''); }
+const fmtT = (iso) => { const d = new Date(iso); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+const hvBB = (h) => (h.blinds && h.blinds[1]) || 100;
+const nameOfSeat = (h, seat) => { if (seat === h.hero.seat) return 'あなた'; const st = h.seats.find(x => x.seat === seat); const r = st && st.who && ROSTER.find(x => x.id === st.who); return r ? r.name : (st ? st.pos : '?'); };
+const hvGrades = (h) => (h.grades || (h.grade ? [h.grade] : [])).filter(Boolean);
+function hvMarks(h) { return hvGrades(h).filter(g => g.mark).map(g => g.mark === '✕' ? '<span class="minus">✕</span>' : g.mark).join(' '); }
+function hvEnd(h) {
+  const r = h.result, me = h.hero.seat;
+  if (r.heroWent === 'fold') { const f = h.actions.find(a => a.seat === me && a.act === 'fold'); return `${ST_JA[f ? f.st : 0]}で降りた`; }
+  if (r.heroWent === 'won') return '相手が降りて勝ち';
+  const win = r.winners.some(w => w.seat === me), nm = r.handNames && r.handNames[me];
+  // 一部のポットだけ取って、全体では負けたとき（サイドポットなど）
+  const word = win && r.heroNet < 0 ? '負け（一部のポットだけ取った）' : win ? '勝ち' : '負け';
+  return `ショーダウンで${word}${nm ? '・' + nm : ''}`;
+}
+function did3bet(h) {
+  const pre = h.actions.filter(a => a.st === 0 && a.act !== 'sb' && a.act !== 'bb');
+  let raises = 0;
+  for (const a of pre) { if (a.seat === h.hero.seat && a.act === 'raise' && raises === 1) return true; if (a.act === 'raise') raises++; }
+  return false;
+}
+const HV_FILTERS = {
+  all: { name: '全部', f: () => true },
+  miss: { name: '✕ があった', f: (h) => hvGrades(h).some(g => g.mark === '✕') },
+  sd: { name: 'ショーダウン', f: (h) => h.result.heroWent === 'showdown' },
+  big: { name: '大きな勝ち負け', f: (h) => Math.abs(h.result.heroNet) >= 30 * hvBB(h) },
+};
+function hvExtra(key) {   // 分析画面から来たときだけの絞り込み
+  if (key === 'sdlose') return { name: 'ショーダウンまで行って負けた', f: (h) => h.result.heroWent === 'showdown' && !h.result.winners.some(w => w.seat === h.hero.seat) };
+  if (key === 'three') return { name: '自分が3ベットした', f: did3bet };
+  if (key && key.startsWith('miss:')) { const [pos, hand] = key.slice(5).split(' '); return { name: `${pos} の ${hand} で ✕`, f: (h) => hvGrades(h).some(g => g.mark === '✕' && g.pos === pos && g.hand === hand) }; }
+  return null;
+}
+function openHands(extraKey) {
+  HV.extra = hvExtra(extraKey); HV.filter = 'all'; HV.shown = 30;
+  $('stats').classList.add('hidden'); $('hand').classList.add('hidden'); $('hands').classList.remove('hidden');
+  renderHands(); window.scrollTo(0, 0);
+}
+function renderHands() {
+  const f = G.statsFilter || 'practice';
+  document.querySelectorAll('[data-hsf]').forEach(b => b.classList.toggle('on', b.dataset.hsf === f));
+  const flt = HV_FILTERS[HV.filter];
+  HV.list = (G.statsHands || []).filter(h => h.mode === f && h.actions && flt.f(h) && (!HV.extra || HV.extra.f(h))).sort((a, b) => b.t < a.t ? -1 : 1);
+  const chips = Object.entries(HV_FILTERS).map(([k, v]) => `<button class="hvChip ${k === HV.filter ? 'on' : ''}" data-hvf="${k}">${v.name}</button>`).join('');
+  const band = HV.extra ? `<div class="hvBand"><span>絞り込み：${HV.extra.name}</span><button data-hvx="1" aria-label="絞り込みを外す">×</button></div>` : '';
+  const rows = HV.list.slice(0, HV.shown).map((h, i) => {
+    const net = h.result.heroNet, bad = h.result.heroWent === 'showdown' && net < 0 && Math.abs(net) >= 30 * hvBB(h);
+    return `<button class="hvRow ${bad ? 'bad' : ''}" data-hi="${i}">
+      <div class="hvTop"><span>${fmtT(h.t)}・${h.hero.pos}</span><span>${hvMarks(h)}</span></div>
+      <div class="hvMid"><span class="hvHole">${h.hero.cards.map(c => chipCard(c)).join('')}</span><span class="hvBoard">${h.board.length ? boardTxt(h.board) : '<i>フロップなし</i>'}</span>
+        <span class="hvNet ${net > 0 ? 'plus' : net < 0 ? 'minus' : ''}">${net > 0 ? '+' : net < 0 ? '−' : '±'}${fmtC(Math.abs(net))}</span></div>
+      <div class="hvEnd">${hvEnd(h)}</div></button>`;
+  }).join('');
+  $('handsBody').innerHTML = band + `<div class="hvChips">${chips}</div><p class="status">${HV.list.length.toLocaleString()} ハンド・新しい順</p>` +
+    (rows || '<p class="status">当てはまるハンドがありません</p>') +
+    (HV.list.length > HV.shown ? `<button class="hvMore" data-hvm="1">もっと見る（残り ${HV.list.length - HV.shown}）</button>` : '');
+}
+function hvGradeHTML(g) {
+  if (!g || !g.mark) return '';
+  if (g.spot === 'sim') {
+    const evs = (g.evs || []).slice().sort((a, b) => b.ev - a.ev); if (!evs.length) return '';
+    const best = evs[0].ev, mine = best - (g.loss || 0);
+    let mi = 0; evs.forEach((e, i) => { if (Math.abs(e.ev - mine) < Math.abs(evs[mi].ev - mine)) mi = i; });
+    const sg = (v) => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v).toFixed(1) + 'BB';
+    return `<small>目安の損得（このアプリの相手に対して、何百回も回した平均）</small>` +
+      evs.map((e, i) => `<div class="hvEv ${i === mi ? 'me' : ''}"><span>${e.a}${i === mi ? '（あなた）' : ''}</span><b class="${i === 0 ? 'plus' : ''}">${sg(e.ev)}${i === 0 ? '　いちばん良い' : ''}</b></div>`).join('') +
+      (g.loss > 0 ? `<div class="hvLoss">いちばん良い手より ${g.loss.toFixed(1)}BB 損</div>` : '');
+  }
+  if (g.spot === 'pushfold') return `<small>${g.scene || '持ち点が少ない場面'}（プッシュ・オア・フォールドの表）</small><div>表：${PF_WHY[g.why] || g.why || '—'}</div>`;
+  if (g.fr) return `<small>${spotJa(g.spot)}（ART/GTO の表）</small><div>表：${frTxt(g.fr)}</div>`;
+  return '';
+}
+function openHand(i) {
+  HV.idx = i; const h = HV.list[i]; if (!h) return;
+  $('hands').classList.add('hidden'); $('hand').classList.remove('hidden');
+  $('handTitle').textContent = `${fmtT(h.t)}・${h.mode === 'real' ? 'トーナメント' : '練習'}`;
+  const me = h.hero.seat, r = h.result, net = r.heroNet;
+  // 採点を自分の行動に当てる：プリフロップは表・プッシュ・オア・フォールド・採点なし、フロップ以降は目安（sim）を、それぞれ順番に
+  const gs = hvGrades(h), pre = gs.filter(g => g.spot !== 'sim'), post = gs.filter(g => g.spot === 'sim');
+  let pi = 0; const used = new Set();
+  const gradeFor = (a) => {
+    if (a.st === 0) return pre[pi++];
+    const k = post.findIndex((g, j) => !used.has(j) && g.street === a.st); if (k < 0) return null; used.add(k); return post[k];
+  };
+  const contrib = {}; let pot = 0;
+  const secs = [];
+  for (let st = 0; st <= 3; st++) {
+    const acts = h.actions.filter(a => a.st === st);
+    if (st > 0 && h.board.length < st + 2) break;   // そのラウンドまで行かなかった
+    for (const k in contrib) contrib[k] = 0;
+    const potStart = pot;
+    const lines = []; let folds = [];
+    const flush = () => { if (folds.length) { lines.push(`<div class="hvFolds">${folds.join('・')} フォールド</div>`); folds = []; } };
+    const blinds = [];
+    for (const a of acts) {
+      if (a.act === 'sb' || a.act === 'bb') { contrib[a.seat] = a.amt; pot += a.amt; blinds.push(`${a.act.toUpperCase()} ${nameOfSeat(h, a.seat)}`); continue; }
+      const add = Math.max(0, (a.to || 0) - (contrib[a.seat] || 0)); if (a.act !== 'fold') { pot += add; contrib[a.seat] = a.to || contrib[a.seat] || 0; }
+      const txt = a.act === 'fold' ? 'フォールド' : a.act === 'check' ? 'チェック' : a.allIn ? `オールイン ${fmtC(a.to)}` : `${ACT_JA[a.act] || (a.act === 'bet' ? 'ベット' : a.act)} ${fmtC(a.to)}`;
+      if (a.seat !== me) {
+        if (a.act === 'fold') { folds.push(nameOfSeat(h, a.seat)); continue; }
+        flush(); lines.push(`<div class="hvAct"><span>${nameOfSeat(h, a.seat)} ${a.pos}</span><span>${txt}</span></div>`); continue;
+      }
+      flush();
+      const g = gradeFor(a), mk = g && g.mark, body = hvGradeHTML(g);
+      const cls = mk === '✕' ? 'bad' : '';
+      const head = `<span class="me">あなた ${a.pos}</span><span>${txt}</span><span class="mk ${mk === '✕' ? 'minus' : mk === '◎' ? 'plus' : ''}">${mk || ''}</span>`;
+      lines.push(body ? `<details class="hvMe ${cls}" ${mk === '✕' ? 'open' : ''}><summary>${head}</summary><div class="hvWhy">${body}</div></details>` : `<div class="hvMe ${cls}"><div class="hvMeRow">${head}</div></div>`);
+    }
+    flush();
+    // 返ってきた（コールされなかった）分は最後に差し引かれるので、ポットの表示はラウンドの始まりの額
+    const bc = st === 0 ? '' : `<span class="hvBC">${boardTxt(st === 1 ? h.board.slice(0, 3) : [h.board[st + 1]])}</span>`;
+    const right = st === 0 ? `ブラインド ${fmtC(h.blinds ? h.blinds[0] : 50)} / ${fmtC(hvBB(h))}` : `ポット ${fmtC(potStart)}`;
+    secs.push(`<section class="hvSec"><div class="hvSecH"><span><b>${ST_JA[st]}</b>${bc}</span><span>${right}</span></div><div class="hvSecB">${st === 0 && blinds.length ? `<div class="hvFolds">${blinds.join('・')}</div>` : ''}${lines.join('') || '<div class="hvFolds">行動なし（オールインのあと）</div>'}</div></section>`);
+  }
+  // 結果
+  const potEnd = r.winners.reduce((a, w) => a + w.amt, 0);
+  const shownSeats = [...new Set([...Object.keys(r.shown || {}).map(Number), ...(r.heroWent === 'showdown' ? [me] : [])])];
+  const resRows = r.heroWent === 'showdown' ? shownSeats.map(seat => {
+    const cards = seat === me ? h.hero.cards : r.shown[seat], w = r.winners.find(x => x.seat === seat);
+    return `<div class="hvAct"><span class="${seat === me ? 'me' : ''}">${nameOfSeat(h, seat)}</span><span class="hvHole">${cards.map(c => chipCard(c)).join('')}</span><span>${(r.handNames && r.handNames[seat]) || ''}</span><b class="${w ? 'plus' : 'minus'}">${w ? '勝ち +' + fmtC(w.amt) : '負け'}</b></div>`;
+  }).join('') : r.winners.map(w => `<div class="hvAct"><span class="${w.seat === me ? 'me' : ''}">${nameOfSeat(h, w.seat)}</span><span>${w.seat === me ? '相手が全員降りた' : 'ほかが降りた'}</span><b class="plus">+${fmtC(w.amt)}</b></div>`).join('');
+  secs.push(`<section class="hvSec"><div class="hvSecH"><span><b>結果</b></span><span>ポット ${fmtC(potEnd)}</span></div><div class="hvSecB">${resRows}</div></section>`);
+  const opp = r.heroWent === 'showdown' ? Object.keys(r.shown || {}).map(Number).filter(s => s !== me).map(s => `${nameOfSeat(h, s)}（${h.seats.find(x => x.seat === s).pos}）${r.shown[s].map(c => c[0] + SUITS[SUIT_OF[c[1]]]).join(' ')}${r.handNames && r.handNames[s] ? ' ' + r.handNames[s] : ''}`).join('、') : '';
+  const cnt = (m) => gs.filter(g => g.mark === m).length;
+  const big = net < 0 && Math.abs(net) >= 30 * hvBB(h);
+  $('handBody').innerHTML = `
+    <div class="hvSum ${big ? 'bad' : ''}">
+      <div class="hvSumTop"><span class="mut">あなた・${h.hero.pos}</span><span class="hvHole">${h.hero.cards.map(c => chipCard(c, true)).join('')}</span>
+        <div class="hvSumNet"><b class="${net > 0 ? 'plus' : net < 0 ? 'minus' : ''}">${net > 0 ? '+' : net < 0 ? '−' : '±'}${fmtC(Math.abs(net))}</b><small>${hvEnd(h)}</small></div></div>
+      ${h.board.length ? `<div class="hvHole">${h.board.map(c => chipCard(c)).join('')}</div>` : ''}
+      ${opp ? `<div class="hvOpp">相手：${opp}</div>` : ''}
+      ${cnt('◎') + cnt('○') + cnt('✕') ? `<div class="hvCnt"><span>採点</span><span class="minus">✕ ${cnt('✕')}</span><span>○ ${cnt('○')}</span><span>◎ ${cnt('◎')}</span></div>` : ''}
+    </div>
+    ${secs.join('')}
+    <div class="hvNav"><button data-hvn="-1" ${i <= 0 ? 'disabled' : ''}>‹ 新しいハンド</button><button data-hvn="1" ${i >= HV.list.length - 1 ? 'disabled' : ''}>古いハンド ›</button></div>`;
+  window.scrollTo(0, 0);
 }
 
 // =========================================================
@@ -2360,6 +2511,18 @@ $('chBets').addEventListener('click', (e) => { const b = e.target.closest('[data
 document.querySelectorAll('[data-pickch]').forEach(b => b.onclick = () => playChohan(b.dataset.pickch));
 $('btnAchBack').onclick = () => { $('ach').classList.add('hidden'); $('start').classList.remove('hidden'); };
 updateAchBtn();
+$('statsBody').addEventListener('click', (e) => { const b = e.target.closest('[data-hf]'); if (b) { e.preventDefault(); openHands(b.dataset.hf || null); } });
+$('btnHandsBack').onclick = () => { $('hands').classList.add('hidden'); $('stats').classList.remove('hidden'); renderStats(); };
+$('btnHandBack').onclick = () => { $('hand').classList.add('hidden'); $('hands').classList.remove('hidden'); };
+document.querySelectorAll('[data-hsf]').forEach(b => b.onclick = () => { G.statsFilter = b.dataset.hsf; HV.shown = 30; renderHands(); });
+$('handsBody').addEventListener('click', (e) => {
+  const t = e.target.closest('[data-hvf],[data-hvx],[data-hvm],[data-hi]'); if (!t) return;
+  if (t.dataset.hvf) { HV.filter = t.dataset.hvf; HV.shown = 30; renderHands(); }
+  else if (t.dataset.hvx) { HV.extra = null; renderHands(); }
+  else if (t.dataset.hvm) { HV.shown += 30; renderHands(); }
+  else openHand(+t.dataset.hi);
+});
+$('handBody').addEventListener('click', (e) => { const t = e.target.closest('[data-hvn]'); if (t && !t.disabled) openHand(HV.idx + (+t.dataset.hvn)); });
 $('btnStatsBack').onclick = () => { $('stats').classList.add('hidden'); $('start').classList.remove('hidden'); };
 document.querySelectorAll('[data-sf]').forEach(b => b.onclick = () => { G.statsFilter = b.dataset.sf; renderStats(); });
 document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => b.dataset.mode === 'real' ? showTables() : showPicker());

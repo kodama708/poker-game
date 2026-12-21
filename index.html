@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="manifest" href="manifest.json">
 <title>ポーカー</title>
-<link rel="stylesheet" href="style.css?v=20261221160328">
+<link rel="stylesheet" href="style.css?v=20261221161257">
 </head>
 <body>
 
@@ -89,6 +89,20 @@
   <p id="statsNote" class="status"></p>
 </section>
 
+<section id="hands" class="screen hidden">
+  <header><button id="btnHandsBack" class="ghost">‹ 分析</button><span>ハンドを見返す</span><span></span></header>
+  <div class="sfilter">
+    <button class="ghost pill" data-hsf="practice">練習</button>
+    <button class="ghost pill" data-hsf="real">トーナメント</button>
+  </div>
+  <div id="handsBody"></div>
+</section>
+
+<section id="hand" class="screen hidden">
+  <header><button id="btnHandBack" class="ghost">‹ 一覧</button><span id="handTitle"></span><span></span></header>
+  <div id="handBody"></div>
+</section>
+
 <!-- ゲーム画面 -->
 <section id="game" class="screen hidden">
   <header>
@@ -164,11 +178,11 @@
   <button id="pickGo" class="act call">この相手で始める</button><button id="pickClose" class="act fold">やめる</button></div></div>
 <div id="tableBox" class="hidden"><div class="tableCard"><h3>卓を選ぶ</h3><div id="tableList"></div><button id="tableClose" class="act fold">やめる</button></div></div>
 <div id="toast" class="hidden"></div>
-<script src="courts.js?v=20261221160328"></script>
-<script src="faces.js?v=20261221160328"></script>
-<script src="roster.js?v=20261221160328"></script>
-<script src="reads.js?v=20261221160328"></script>
-<script src="app.js?v=20261221160328"></script>
-<script src="draw.js?v=20261221160328"></script>
+<script src="courts.js?v=20261221161257"></script>
+<script src="faces.js?v=20261221161257"></script>
+<script src="roster.js?v=20261221161257"></script>
+<script src="reads.js?v=20261221161257"></script>
+<script src="app.js?v=20261221161257"></script>
+<script src="draw.js?v=20261221161257"></script>
 </body>
 </html>

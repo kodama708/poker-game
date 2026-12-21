@@ -793,3 +793,54 @@ em.good{color:#8fd69c !important} em.warn{color:#e8a85a !important} em.bad{color
 .anAll summary::-webkit-details-marker{display:none}
 .anAll summary::after{content:' ▾'} .anAll[open] summary::after{content:' ▴'}
 .anFoot{text-align:center;font-size:12px;color:var(--muted);margin:16px 0 0}
+
+/* ハンドを見返す（12/21） */
+#hands,#hand{padding:0 14px 30px}
+.anOpen{width:100%;min-height:44px;margin:2px 0 4px;border:1px solid rgba(216,178,90,.45);border-radius:12px;background:rgba(216,178,90,.1);color:var(--gold2);font-size:14px;font-weight:700}
+.anLink{display:block;background:none;padding:8px 0 0;min-height:36px;color:var(--gold2);font-size:13px;font-weight:700;text-align:left}
+.anMissL{padding:4px 14px 10px 74px;border-bottom:1px solid #22302a;width:100%;border-radius:0}
+.hvChips{display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 4px}
+.hvChip{min-height:34px;padding:0 12px;border-radius:17px;border:1px solid #3a4a43;background:transparent;color:#d8d1c0;font-size:13px}
+.hvChip.on{background:var(--gold);border-color:var(--gold);color:#1a1408;font-weight:700}
+.hvBand{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#2a1f17;border:1px solid #8a5a3c;border-radius:10px;padding:4px 4px 4px 12px;margin-bottom:8px;font-size:13px;color:#f3dca6}
+.hvBand button{min-width:40px;min-height:36px;background:none;font-size:18px;color:#f0a58f}
+.hvRow{display:flex;flex-direction:column;gap:6px;width:100%;text-align:left;background:var(--panel);border-radius:12px;padding:10px 12px;margin-top:8px;border:1px solid transparent}
+.hvRow.bad{background:#2a1f17;border-color:#8a5a3c}
+.hvTop,.hvMid{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.hvTop{font-size:12px;color:var(--muted)}
+.hvMid{justify-content:flex-start}
+.hvBoard{font-size:13px;display:flex;gap:2px} .hvBoard b.r,.hvBC b.r{color:#f0a59a} .hvBoard i{font-style:normal;color:var(--muted)}
+.hvNet{margin-left:auto;font-size:15px;font-weight:700}
+.hvEnd{font-size:12px;color:var(--muted)}
+.hvMore{width:100%;min-height:44px;margin-top:12px;border:1px solid #3a4a43;border-radius:12px;background:transparent;color:#d8cfb8;font-size:14px}
+.hvHole{display:inline-flex;gap:3px;flex-wrap:wrap}
+.hvC{background:#f4efe2;color:#1d1d1d;border-radius:4px;padding:1px 5px;font-size:13px;line-height:1.5}
+.hvC.r{color:#b3261e} .hvC.big{font-size:19px;padding:4px 7px;border-radius:6px}
+.hvSum{background:var(--panel);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px;margin-top:4px}
+.hvSum.bad{background:#2a1f17;border:1px solid #8a5a3c}
+.hvSumTop{display:flex;align-items:center;gap:10px}
+.hvSumTop .mut{font-size:13px;color:var(--muted)}
+.hvSumNet{margin-left:auto;text-align:right} .hvSumNet b{display:block;font-size:21px} .hvSumNet small{font-size:12px;color:var(--muted)}
+.hvOpp{font-size:13px}
+.hvCnt{display:flex;gap:12px;font-size:13px;padding-top:8px;border-top:1px solid rgba(255,255,255,.08)}
+.hvSec{background:var(--panel);border-radius:14px;overflow:hidden;margin-top:12px}
+.hvSecH{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:rgba(255,255,255,.04);font-size:12px;color:var(--muted)}
+.hvSecH b{font-size:15px;color:var(--text);margin-right:8px}
+.hvBC{display:inline-flex;gap:3px;font-size:13px;color:var(--text)} .hvBC b{background:#f4efe2;color:#1d1d1d;border-radius:4px;padding:0 5px} .hvBC b.r{color:#b3261e}
+.hvSecB{padding:8px 14px 12px;display:flex;flex-direction:column;gap:8px;font-size:14px}
+.hvAct{display:flex;align-items:center;gap:10px} .hvAct>span:first-child{min-width:88px;color:#c9c3b3} .hvAct>b{margin-left:auto}
+.hvAct .me,.hvMe .me{color:var(--gold2)}
+.hvFolds{font-size:12px;color:var(--muted)}
+.hvMe{margin:0 -8px;border:1px solid #3a4a43;border-radius:10px;background:rgba(255,255,255,.03)}
+.hvMe.bad{border-color:#6e3a30;background:#2b1d1a}
+.hvMe summary,.hvMeRow{display:grid;grid-template-columns:88px 1fr auto;gap:8px;align-items:center;min-height:44px;padding:4px 10px;font-weight:700;list-style:none;cursor:pointer}
+.hvMe summary::-webkit-details-marker{display:none}
+.hvMe .mk{font-size:18px}
+.hvWhy{padding:2px 12px 12px;display:flex;flex-direction:column;gap:5px;font-size:13px}
+.hvWhy small{font-size:11px;color:var(--muted)}
+.hvEv{display:flex;justify-content:space-between} .hvEv.me{color:#f0a59a}
+.hvLoss{margin-top:4px;padding-top:8px;border-top:1px solid rgba(255,255,255,.1);font-weight:700;color:#f0806b}
+.hvNav{display:flex;gap:8px;margin-top:16px} .hvNav button{flex:1;min-height:46px;border:1px solid #3a4a43;border-radius:12px;background:transparent;color:#d8cfb8;font-size:14px}
+.hvSumTop{flex-wrap:wrap} .hvSumTop .mut{white-space:nowrap} .hvSumTop .hvHole{flex-wrap:nowrap}
+.hvSumNet{min-width:0;flex:1 1 120px} .hvSumNet small{display:block}
+.hvSumNet small{word-break:keep-all;overflow-wrap:anywhere}

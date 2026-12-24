@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261224155433';
+const APP_VERSION = '20261224160105';
 // iPhone のホーム画面アプリは古い版を覚えていることがあるので、開いたときに新しい版があれば読み直す
 (async () => {
   try {
@@ -340,6 +340,7 @@ const FACE_IMG = {}, FACE_BAD = {};
 if (typeof Image === 'function') ROSTER.forEach(r => { const im = FACE_IMG[r.id] = new Image(); im.onerror = () => { FACE_BAD[r.id] = true; }; im.src = faceSrc(r.id); });
 // ネオンと、黒と金の台の画像も先に読み込む（台が変わる瞬間に、絵が遅れて出るのを防ぐ。style.css の ?v= とそろえる）（12/24）
 const TABLE_IMG = typeof Image === 'function' ? ['neon_top.jpg', 'neon_mid.jpg', 'neon_bottom.jpg', 'gold_top.jpg', 'gold_mid.jpg', 'gold_bottom.jpg', 'gold_emblem.jpg'].map(n => { const im = new Image(); im.src = `table/${n}?v=1`; return im; }) : [];
+const WIN_IMG = typeof Image === 'function' ? new Image() : {}; WIN_IMG.src = 'fx/win.jpg?v=1';   // 優勝の場面の絵（元は fx/win_original.png）
 function faceSVG(id) { const r = ROSTER.find(x => x.id === id); return r ? illustSVG({ id, ...r.look }, 100) : ''; }
 function faceErr(img, id) { FACE_BAD[id] = true; if (img.parentNode) img.outerHTML = faceSVG(id); }
 function faceOf(who) {
@@ -643,12 +644,12 @@ function champFx() {
     let conf = '';
     for (let k = 0; k < 46; k++) {
       const col = ['#e6c674', '#c9a24a', '#f3dc9a', '#fff3c8', '#b38a3e'][k % 5];
-      conf += `<i style="left:${Math.round(Math.random() * 100)}%;background:${col};animation-delay:${Math.round(Math.random() * 900)}ms;animation-duration:${1800 + Math.round(Math.random() * 1200)}ms;--r:${Math.round(Math.random() * 720 - 360)}deg;--x:${Math.round(Math.random() * 60 - 30)}px"></i>`;
+      conf += `<i style="left:${Math.round(Math.random() * 100)}%;background:${col};animation-delay:${700 + Math.round(Math.random() * 1500)}ms;animation-duration:${1800 + Math.round(Math.random() * 1200)}ms;--r:${Math.round(Math.random() * 720 - 360)}deg;--x:${Math.round(Math.random() * 60 - 30)}px"></i>`;
     }
-    fx.innerHTML = `${conf}<div class="champText"><b>優勝</b><small>${TABLES[G.table || 0].name}</small></div>`;
+    fx.innerHTML = `<div class="champPic"></div><div class="champGlow"></div>${conf}<div class="champText"><b>優勝</b><small>${TABLES[G.table || 0].name}</small></div>`;
     fx.classList.add('run');
     fx.onclick = finish;
-    setTimeout(finish, 3400);
+    setTimeout(finish, 4600);   // 絵が浮かび上がる（約1秒）→ 文字と紙吹雪（12/24）
   }, 700);   // まず最後のポットが流れ込むのを見せる
 }
 

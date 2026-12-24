@@ -937,3 +937,19 @@ body{position:fixed;inset:0;padding:calc(env(safe-area-inset-top) + 16px) 0 env(
 #table.st2 .feltEm{width:47.1%;border-radius:50%;background-image:url(table/gold_emblem.jpg?v=1)}
 #table.st2 .feltEm::after{content:"HEADS-UP";position:absolute;left:50%;top:22%;transform:translate(-50%,-50%);margin-left:.1em;white-space:nowrap;
   font:600 11px/1 Georgia,"Times New Roman",serif;letter-spacing:.2em;color:#d9b865}
+
+/* 優勝の場面（12/24）：Gemini の絵を画面いっぱいに出す。暗くなる → 光とともに王冠が浮かび上がる → 「優勝」と紙吹雪 */
+#champFx{position:fixed;inset:0;z-index:60;background:#0b0705}
+#champFx.run{animation:chBg .45s ease-out both}
+.champPic{position:absolute;inset:0;background:url(fx/win.jpg?v=1) center bottom/cover no-repeat;animation:chPic 1.3s cubic-bezier(.2,.8,.3,1) .15s both}
+.champGlow{position:absolute;left:50%;bottom:50%;width:150vw;height:150vw;margin:0 0 -75vw -75vw;border-radius:50%;pointer-events:none;mix-blend-mode:screen;
+  background:radial-gradient(closest-side,rgba(255,214,120,.42),rgba(255,190,80,.14) 45%,transparent 75%);animation:chGlow 1s ease-out .35s both,chPulse 2.2s ease-in-out 1.35s infinite}
+@keyframes chBg{0%{opacity:0}100%{opacity:1}}
+@keyframes chPic{0%{opacity:0;transform:scale(1.14);filter:brightness(.3)}55%{opacity:1;filter:brightness(1.35)}100%{opacity:1;transform:scale(1);filter:brightness(1)}}
+@keyframes chGlow{0%{opacity:0;transform:scale(.3)}60%{opacity:1;transform:scale(1.15)}100%{opacity:.75;transform:scale(1)}}
+@keyframes chPulse{0%,100%{opacity:.75}50%{opacity:.4}}
+#champFx .champText{top:24%;width:100%;animation-delay:.85s}
+#champFx .champText b{font-size:72px}
+#champFx .champText small{font-size:17px;margin-top:10px}
+#champFx i{animation-name:confettiFull;width:8px;height:13px}
+@keyframes confettiFull{0%{opacity:1;transform:translate(0,0) rotate(0)}100%{opacity:.9;transform:translate(var(--x),110vh) rotate(var(--r))}}

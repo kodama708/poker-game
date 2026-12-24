@@ -2,6 +2,8 @@
 // どれもオリジナルの絵。伝統的なトランプ風（上下対称）で、色は深い赤・金・紺・黒の落ち着いた色。
 // 絵札は 12 枚とも、冠・持ち物・服の模様・髪の色をマークごとに変えて描き分ける（部品の組み合わせ）。
 // 起動時に CSS を1つ足すだけ。カードの HTML は app.js の cardHTML が作る（絵札には class="court K0" などがつく）。
+const CARD_VER = '1';   // 絵札の画像（cards/、12/24 に Gemini のタロット風の絵に差し替え）。差し替えたら上げる
+const CARD_IMG = typeof Image === 'function' ? ['J', 'Q', 'K'].flatMap(r => [0, 1, 2, 3].map(s => { const im = new Image(); im.src = `cards/${r}${s}.jpg?v=${CARD_VER}`; return im; })) : [];   // 先に読み込む
 (function () {
   const C = { red: '#7e1b26', red2: '#a3303a', navy: '#1e2d52', navy2: '#34477a', black: '#211d1b', gold: '#c9a24a', gold2: '#e6c674', ivory: '#f7efdc', skin: '#f1d6b6', line: '#3a2a1c' };
   const SUIT_COL = ['#211d1b', '#a3202c', '#a3202c', '#211d1b'];
@@ -203,7 +205,7 @@ ${mark}<g transform="rotate(180 47 100)">${mark}</g>
 
   // CSS を作って足す
   let css = `.card.back{background:${uri(backSVG())} center/100% 100% no-repeat}\n:root{--card-back:${uri(backSVG())}}\n`;
-  for (const r of ['J', 'Q', 'K']) for (let s = 0; s < 4; s++) css += `.card.court.${r}${s} .art{background-image:${uri(courtSVG(r, s))}}\n`;
+  for (const r of ['J', 'Q', 'K']) for (let s = 0; s < 4; s++) css += `.card.court.${r}${s} .art{background-image:url(cards/${r}${s}.jpg?v=${CARD_VER}),${uri(courtSVG(r, s))}}\n`;   // 画像が読めないときは、下に重ねた前の SVG の絵が見える
   const styleEl = document.createElement('style');
   styleEl.textContent = css;
   document.head.appendChild(styleEl);

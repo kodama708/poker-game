@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261224161903';
+const APP_VERSION = '20261224170211';
 // iPhone のホーム画面アプリは古い版を覚えていることがあるので、開いたときに新しい版があれば読み直す
 (async () => {
   try {
@@ -2321,7 +2321,9 @@ function cardHTML(c, extra = '') {
   const rk = RANKS[c.r - 2];
   // 絵札（J・Q・K）は絵を重ねる。大きいカードでだけ絵を見せ、小さいカードは今までどおり数字とマークだけ（courts.js、12/21）
   const court = 'JQK'.includes(rk) ? ` court ${rk}${c.s}` : '';
-  return `<div class="card ${red ? 'r' : ''}${court} ${extra}">${court ? '<i class="art"></i>' : ''}<span>${rk === 'T' ? '10' : rk}</span><span class="s">${SUITS[c.s]}</span></div>`;
+  const ace = c.r === 14 ? ` ace${c.s === 0 ? ' sp' : ''}` : '';   // A はマークを大きく。スペードの A だけ飾りつき（12/24）
+  // 大きいカードでは、数字と小さなマークを左上に、大きなマーク（.bs）を右下に出す
+  return `<div class="card ${red ? 'r' : ''}${court}${ace} ${extra}">${court ? '<i class="art"></i>' : ''}<span>${rk === 'T' ? '10' : rk}</span><span class="s">${SUITS[c.s]}</span>${court ? '' : `<i class="bs">${SUITS[c.s]}</i>`}</div>`;
 }
 
 // チップの絵（12/21）：本物のカジノのように、額を色ごとに分けて積む

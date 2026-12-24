@@ -645,12 +645,6 @@ body.mode-real #game #score{display:none}
 .card.back{box-shadow:0 2px 4px rgba(0,0,0,.5)}
 .card.court{position:relative}
 .card.court .art{display:none}
-/* 大きいカード（場・自分の手札・ビデオポーカーなど）でだけ絵札の絵を見せ、数字とマークは左上へ */
-#table #board .card.court,#table #myHand .card.court,.cards.big .card.court,.vpSlot .card.court{justify-content:flex-start;align-items:flex-start;padding:.22em 0 0 0}
-#table #board .card.court .art,#table #myHand .card.court .art,.cards.big .card.court .art,.vpSlot .card.court .art{
-  display:block;position:absolute;left:35%;top:4.5%;right:5%;bottom:4.5%;background-position:center;background-size:100% 100%;background-repeat:no-repeat}
-#table #board .card.court>span,#table #myHand .card.court>span,.cards.big .card.court>span,.vpSlot .card.court>span{position:relative;z-index:1;width:31%;text-align:center;font-size:.7em;line-height:1.05}
-#table #board .card.court>.s,#table #myHand .card.court>.s,.cards.big .card.court>.s,.vpSlot .card.court>.s{font-size:.66em}
 
 /* 3つの台（12/21）：トーナメントの残り人数で台が変わる。6〜4人と練習モードは今の深緑のフェルト */
 /* 3人（賞金圏）：ネオンが光るラスベガス風 */
@@ -992,3 +986,21 @@ body{position:fixed;inset:0;padding:calc(env(safe-area-inset-top) + 16px) 0 env(
 @keyframes ctEnd{0%{opacity:0}14%{opacity:1}100%{opacity:0}}
 @keyframes ctOn{0%{opacity:0}10%{opacity:.9}22%{opacity:.1}42%{opacity:.8}52%{opacity:.15}74%,100%{opacity:1}}
 @keyframes ctLit{0%{-webkit-mask-size:0.00% 100%;mask-size:0.00% 100%}12.50%{-webkit-mask-size:11.64% 100%;mask-size:11.64% 100%}16.43%{-webkit-mask-size:23.28% 100%;mask-size:23.28% 100%}20.36%{-webkit-mask-size:31.61% 100%;mask-size:31.61% 100%}24.29%{-webkit-mask-size:37.57% 100%;mask-size:37.57% 100%}28.21%{-webkit-mask-size:42.06% 100%;mask-size:42.06% 100%}32.14%{-webkit-mask-size:45.50% 100%;mask-size:45.50% 100%}36.07%,100%{-webkit-mask-size:55.56% 100%;mask-size:55.56% 100%}}
+
+/* カードの配置（12/24）：本物のトランプのように、数字と小さなマークは左上。数字のカードは右下に大きなマーク、絵札は金の枠の中に絵。
+   大きいカード（場・自分の手札・ビデオポーカーなど）だけ。小さいカードは今までどおり真ん中に数字とマーク */
+.card .bs{display:none}
+:is(#table #board,#table #myHand,.cards.big,.vpSlot) .card:not(.back):not(.empty){position:relative;display:block;padding:0}
+:is(#table #board,#table #myHand,.cards.big,.vpSlot) .card:not(.back):not(.empty)>span{position:absolute;z-index:2;left:3%;width:34%;text-align:center;line-height:1}
+:is(#table #board,#table #myHand,.cards.big,.vpSlot) .card:not(.back):not(.empty)>span:not(.s){top:6%;font-size:1em;letter-spacing:-.06em}
+:is(#table #board,#table #myHand,.cards.big,.vpSlot) .card:not(.back):not(.empty)>span.s{top:33%;font-size:.72em}
+:is(#table #board,#table #myHand,.cards.big,.vpSlot) .card:not(.back):not(.empty) .bs{display:block;position:absolute;right:9%;bottom:7%;font-size:1.9em;line-height:.9;font-style:normal}
+:is(#table #board,#table #myHand,.cards.big,.vpSlot) .card:not(.back):not(.empty).ace .bs{right:0;left:22%;text-align:center;font-size:2em}
+:is(#table #board,#table #myHand,.cards.big,.vpSlot) .card:not(.back):not(.empty).ace.sp .bs{font-size:0;height:52%;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20100%20100%22%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%23c9a24a%22%20stroke-width%3D%222%22%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2250%22%20r%3D%2246%22/%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2250%22%20r%3D%2242%22%20stroke-width%3D%221%22/%3E%3C/g%3E%3Cpath%20d%3D%22M50%2015C50%2015%2018%2040%2018%2057C18%2071%2033%2077%2043%2067L38%2085H62L57%2067C67%2077%2082%2071%2082%2057C82%2040%2050%2015%2050%2015Z%22%20fill%3D%22%231c1a19%22/%3E%3Cpath%20d%3D%22M50%2034L54%2047L67%2051L54%2055L50%2068L46%2055L33%2051L46%2047Z%22%20fill%3D%22%23c9a24a%22/%3E%3C/svg%3E") center/contain no-repeat}
+:is(#table #board,#table #myHand,.cards.big,.vpSlot) .card:not(.back):not(.empty).court>span{left:2%;width:31%}
+:is(#table #board,#table #myHand,.cards.big,.vpSlot) .card:not(.back):not(.empty).court>span:not(.s){top:8.5%;font-size:.76em;letter-spacing:-.08em}
+:is(#table #board,#table #myHand,.cards.big,.vpSlot) .card:not(.back):not(.empty).court>span.s{top:31%;font-size:.6em}
+:is(#table #board,#table #myHand,.cards.big,.vpSlot) .card:not(.back):not(.empty).court .art{display:block;position:absolute;inset:5.5% 7.5%;background-position:center;background-size:100% 100%;background-repeat:no-repeat;border:1.2px solid #c9a24a;border-radius:3px}
+/* 絵の左上を切り欠いて、数字を置く場所を作る */
+:is(#table #board,#table #myHand,.cards.big,.vpSlot) .card:not(.back):not(.empty).court .art::before{content:"";position:absolute;left:-3px;top:-3px;width:calc(32% + 2px);height:calc(48% + 2px);background:#fdf9ee;border-radius:0 0 8px 0}
+:is(#table #board,#table #myHand,.cards.big,.vpSlot) .card:not(.back):not(.empty).court .art::after{content:"";position:absolute;left:-1.2px;top:-1.2px;width:32%;height:48%;border:solid #c9a24a;border-width:0 1.2px 1.2px 0;border-radius:0 0 8px 0}

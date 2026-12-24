@@ -917,7 +917,6 @@ body{position:fixed;inset:0;padding:calc(env(safe-area-inset-top) + 16px) 0 env(
 .feltImg .b{background-image:url(table/green_bottom.jpg?v=1)}
 /* 真ん中の紋章：いつもポットの箱と同じ中心に置く */
 .feltEm{position:absolute;left:50%;top:46%;width:49.5%;aspect-ratio:1;transform:translate(-50%,-50%);pointer-events:none;background:url(table/emblem.png?v=1) center/100% 100% no-repeat}
-#table.st2 .feltImg,#table.st2 .feltEm{display:none}
 /* ネオンの台（残り3人、12/24）：形の作りは深緑の台と同じ。光のにじみとゆっくりした明滅はコードで足す */
 #table.st1 .feltImg .t{background-image:url(table/neon_top.jpg?v=1)}
 #table.st1 .feltImg .m{background-image:url(table/neon_mid.jpg?v=1)}
@@ -929,3 +928,12 @@ body{position:fixed;inset:0;padding:calc(env(safe-area-inset-top) + 16px) 0 env(
 #table.st1 .feltEm::before{content:"";position:absolute;inset:5px;border:1px solid rgba(150,100,215,.45);border-radius:50%}
 #table.st1 .feltEm::after{content:"HIGH STAKES";position:absolute;left:50%;top:21%;transform:translate(-50%,-50%);margin-left:.1em;white-space:nowrap;
   font:600 11px/1 Georgia,"Times New Roman",serif;letter-spacing:.2em;color:#ff8ae6;text-shadow:0 0 6px rgba(255,90,217,.9),0 0 14px rgba(255,90,217,.6)}
+/* 黒と金の台（残り2人、12/24）：大理石のふち・青海波のような織り模様・2本の剣。紋章はポットの箱と同じ中心に置く */
+#table.st2 .feltImg .t{background-image:url(table/gold_top.jpg?v=1)}
+#table.st2 .feltImg .m{background-image:url(table/gold_mid.jpg?v=1)}
+#table.st2 .feltImg .b{background-image:url(table/gold_bottom.jpg?v=1)}
+#table.st2 .felt{box-shadow:0 0 0 21px #0b0a09,0 0 26px 22px rgba(230,198,116,.14),0 18px 40px rgba(0,0,0,.85)}
+#table.st2 .felt::after{content:none}
+#table.st2 .feltEm{width:47.1%;border-radius:50%;background-image:url(table/gold_emblem.jpg?v=1)}
+#table.st2 .feltEm::after{content:"HEADS-UP";position:absolute;left:50%;top:22%;transform:translate(-50%,-50%);margin-left:.1em;white-space:nowrap;
+  font:600 11px/1 Georgia,"Times New Roman",serif;letter-spacing:.2em;color:#d9b865}

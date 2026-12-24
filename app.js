@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261224172827';
+const APP_VERSION = '20261225011918';
 // iPhone のホーム画面アプリは古い版を覚えていることがあるので、開いたときに新しい版があれば読み直す
 (async () => {
   try {
@@ -39,8 +39,11 @@ const RFI_CHART = {
 
 // ---------- 採点用の表（ART/GTO）は非公開リポジトリ poker-data から読む ----------
 // 規約が「自分の勉強と遊びのため」なので、公開の poker-game には置かない
-const DATA_URL = 'https://api.github.com/repos/kodama708/poker-data/contents/preflop.json';
-const LS_TOKEN = 'pokerDataToken', LS_TABLE = 'pokerPreflop';
+// 遊ぶ人ごとに置き場所を分ける（12/25）：a＝作った本人（poker-data）、b＝彼女（poker-data-partner）。どちらかは、鍵を保存するときに「その鍵で開ける場所」で決まる。
+// 段級位・コイン・分析は全部ハンドの記録から計算するので、記録が混ざらなければ全部別々になる
+const DATA_REPOS = { a: 'kodama708/poker-data', b: 'kodama708/poker-data-partner' };
+const LS_TOKEN = 'pokerDataToken', LS_TABLE = 'pokerPreflop', LS_WHO = 'pokerWho';
+const dataUrl = (path) => 'https://api.github.com/repos/' + (DATA_REPOS[lsGet(LS_WHO)] || DATA_REPOS.a) + '/contents/' + path;
 // トーナメントで持ち点が少ないときのプッシュ・オア・フォールドの表（自分たちで計算、tools/pushfold/）（12/17）
 let PF = null;
 async function loadPushFold() {
@@ -66,7 +69,8 @@ async function loadTable(force) {
   if (!token) { updateTableStatus(); return; }
   if (PREFLOP && !force) { updateTableStatus(); }
   try {
-    const r = await fetch(DATA_URL, { headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github.raw+json' }, cache: 'no-store' });
+    const r = await fetch(dataUrl('preflop.json'), { headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github.raw+json' }, cache: 'no-store' });
+    if (r.status === 404 && lsGet(LS_WHO) === 'b') { updateTableStatus('細かい表がまだ置かれていません'); return; }   // 彼女の表は後から置く
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const txt = await r.text();
     PREFLOP = JSON.parse(txt); lsSet(LS_TABLE, txt);
@@ -1181,7 +1185,7 @@ async function sendPending() {
     const body = JSON.stringify(a);
     let bin = ''; for (const b of new TextEncoder().encode(body)) bin += String.fromCharCode(b);
     const b64 = btoa(bin);
-    const r = await fetch('https://api.github.com/repos/kodama708/poker-data/contents/hands/' + name, {
+    const r = await fetch(dataUrl('hands/' + name), {
       method: 'PUT',
       headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json' },
       body: JSON.stringify({ message: `ハンド履歴 ${a.length}ハンド`, content: b64 }),
@@ -1246,7 +1250,7 @@ async function loadAllHands() {
   const token = lsGet(LS_TOKEN); const cache = getHandCache(); let note = '';
   if (token) {
     try {
-      const r = await fetch('https://api.github.com/repos/kodama708/poker-data/contents/hands', { headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json' }, cache: 'no-store' });
+      const r = await fetch(dataUrl('hands'), { headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json' }, cache: 'no-store' });
       if (r.status === 404) { /* まだ1回も送っていない */ }
       else if (!r.ok) throw new Error('HTTP ' + r.status);
       else {
@@ -1258,7 +1262,7 @@ async function loadAllHands() {
         }
         setHandCache(cache);
       }
-    } catch (e) { note = 'poker-data から読めなかったので、この iPhone にある分だけで計算しています（' + e.message + '）'; }
+    } catch (e) { note = 'GitHub から読めなかったので、この iPhone にある分だけで計算しています（' + e.message + '）'; }
   } else note = '鍵が未設定なので、この iPhone にある分だけで計算しています';
   const all = [].concat(...Object.values(cache), getPending());
   const seen = new Set(); const hands = all.filter(h => h && h.result && !seen.has(h.id) && seen.add(h.id));
@@ -2165,7 +2169,7 @@ function gradePreflop(kind, to) {
 
   if (!PREFLOP || !PREFLOP.spots) {
     // 表が読めていないときは、前の PokerTube の表で「最初に参加する場面」だけ採点
-    if (H.ja || pos === 'BB' || !first) return none('この場面の表は、鍵を設定すると使えます');
+    if (H.ja || pos === 'BB' || !first) return none(lsGet(LS_TOKEN) ? 'この場面の表は、まだ入っていません' : 'この場面の表は、鍵を設定すると使えます');
     const inR = CHART_SETS[pos].has(h);
     const good = pos === 'SB' ? (inR ? kind !== 'fold' : kind === 'fold') : (inR ? kind === 'raise' : kind === 'fold');
     const why = inR ? (pos === 'SB' ? 'レイズかコールで参加する手' : 'レイズで参加する手') : 'フォールドする手';
@@ -2550,8 +2554,27 @@ function render() {
 $('btnMenu').onclick = () => $('menuBox').classList.remove('hidden');
 $('menuClose').onclick = () => $('menuBox').classList.add('hidden');
 $('menuBox').onclick = (e) => { if (e.target.id === 'menuBox') $('menuBox').classList.add('hidden'); };
-$('btnKeySave').onclick = () => { const v = $('keyInput').value.trim(); if (!v) return; lsSet(LS_TOKEN, v); $('keyInput').value = ''; loadTable(true); };
-$('btnKeyDel').onclick = () => { lsDel(LS_TOKEN); lsDel(LS_TABLE); PREFLOP = null; updateTableStatus(); };
+// 鍵の保存（12/25）：開ける置き場所を確かめてから入れる。途中で別の人の鍵に替わると記録が混ざるので止める
+async function saveKey(v) {
+  const say = (t) => { const el = $('tableStatus'); if (el) el.textContent = t; };
+  say('鍵を確かめています…');
+  let who = null, last = 0;
+  try {
+    for (const k of ['a', 'b']) {
+      const r = await fetch('https://api.github.com/repos/' + DATA_REPOS[k], { headers: { Authorization: 'Bearer ' + v, Accept: 'application/vnd.github+json' }, cache: 'no-store' });
+      last = r.status; if (r.ok) { who = k; break; }
+      if (r.status === 401) break;
+    }
+  } catch (e) { return say('ネットにつながりませんでした。鍵はまだ入っていません'); }
+  if (!who) return say(last === 401 ? '鍵が使えません。コピーし忘れや、期限切れがないか確かめてください' : '鍵の許可が合っていません（HTTP ' + last + '）');
+  const old = lsGet(LS_WHO) || (lsGet(LS_TOKEN) ? 'a' : null);   // 前の版から使っている端末は a
+  if (old && old !== who) return say('この端末には、もう1人の記録が入っています。混ざらないように、この鍵は入れませんでした');
+  lsSet(LS_WHO, who); lsSet(LS_TOKEN, v); $('keyInput').value = '';
+  await loadTable(true);
+  await sendPending(); rebuildBook();   // 鍵なしで遊んだ分があれば、ここで控える
+}
+$('btnKeySave').onclick = () => { const v = $('keyInput').value.trim(); if (v) saveKey(v); };
+$('btnKeyDel').onclick = () => { if (!lsGet(LS_WHO) && lsGet(LS_TOKEN)) lsSet(LS_WHO, 'a'); lsDel(LS_TOKEN); lsDel(LS_TABLE); PREFLOP = null; updateTableStatus(); };
 loadTable(false);
 updatePendingLabel(); sendPending().then(rebuildBook, rebuildBook);   // 送ってから、GitHub の記録で常連の集計を作り直す
 $('btnStats').onclick = showStats;

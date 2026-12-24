@@ -105,7 +105,7 @@ function drSit(buyin) {
   }
   const pool = ROSTER.filter(r => r.type !== '仙人').sort(() => Math.random() - 0.5);
   const cpus = saved ? saved.cpus.map(c => ({ r: ROSTER.find(x => x.id === c.id), chips: c.chips })) : pool.slice(0, 5).map(r => ({ r, chips: 1000 }));
-  DR = { buyin: saved ? saved.buyin : buyin, dealer: saved ? saved.dealer : Math.floor(Math.random() * 6), handNo: saved ? saved.handNo : 0,
+  DR = { pot: 0, buyin: saved ? saved.buyin : buyin, dealer: saved ? saved.dealer : Math.floor(Math.random() * 6), handNo: saved ? saved.handNo : 0,
     players: [{ id: 'me', name: 'あなた', human: true, chips: saved ? saved.chips : buyin }]
       .concat(cpus.map(c => ({ id: c.r.id, name: c.r.name, prm: c.r.prm, chips: c.chips }))) };
   drSave();

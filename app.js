@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261224171527';
+const APP_VERSION = '20261224172653';
 // iPhone のホーム画面アプリは古い版を覚えていることがあるので、開いたときに新しい版があれば読み直す
 (async () => {
   try {
@@ -824,7 +824,7 @@ function diceSVG(n) {
   const P = { 1: [[50, 50]], 2: [[28, 28], [72, 72]], 3: [[26, 26], [50, 50], [74, 74]], 4: [[28, 28], [72, 28], [28, 72], [72, 72]], 5: [[26, 26], [74, 26], [50, 50], [26, 74], [74, 74]], 6: [[28, 24], [72, 24], [28, 50], [72, 50], [28, 76], [72, 76]] }[n];
   return `<svg viewBox="0 0 100 100"><rect x="4" y="4" width="92" height="92" rx="18" fill="#f6efe0" stroke="#bba77e" stroke-width="3"/>${P.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${n === 1 ? 13 : 9}" fill="${n === 1 ? '#b3261e' : '#2a1d12'}"/>`).join('')}</svg>`;
 }
-function showMini() { $('start').classList.add('hidden'); $('mini').classList.remove('hidden'); if (CH.done) resetChohan(); showMiniGame(lsGet('pokerMiniLast') || 'chohan'); }
+function showMini() { $('start').classList.add('hidden'); $('mini').classList.remove('hidden'); showMiniMenu(); }
 function renderChohan(msg) {
   const coins = getCoins();
   const shown = CH.busy ? CH.before - CH.bet : coins;   // 壺を開けるまでは、賭け金を払っただけの数を見せる（結果が先に分からないように）
@@ -931,10 +931,29 @@ function vpGo() {
   }
 }
 function resetVP() { VP.phase = 'bet'; VP.hand = []; $('vpResult').classList.add('hidden'); $('mini').classList.remove('vpDone'); renderVP('賭けるコインを選んで「配る」'); }
+// ミニゲームを選ぶ画面（12/24）：ホームからは必ずここに来る。ゲームを足すときは、ここに1行足す
+const MINIS = [
+  { id: 'chohan', name: '丁半', sub: 'サイコロ2つの合計が<br>偶数か奇数かを当てる', art: () => `<span class="aDie a1">${diceSVG(3)}</span><span class="aDie a2">${diceSVG(5)}</span><i class="aBowl"></i>` },
+  { id: 'vp', name: 'ビデオポーカー', sub: '1人で遊ぶ<br>1回交換して役を作る', art: () => miniFan([[14, 1], [13, 1], [12, 1], [11, 1], [10, 1]]) },
+  { id: 'draw', name: '5カードドロー', sub: '常連5人と勝負<br>1回交換して役をくらべる', art: () => ['kuroki', 'saito', 'ogawa'].map((w, i) => `<span class="aFace f${i}">${faceOf(w)}</span>`).join('') },
+];
+const miniFan = (cs) => `<span class="aFan">${cs.map(([r, s], i) => `<span style="--i:${i - (cs.length - 1) / 2}">${cardHTML({ r, s })}</span>`).join('')}</span>`;
+function showMiniMenu() {
+  MG = null;
+  $('miniTitle').textContent = 'ミニゲーム'; $('btnMiniBack').textContent = '‹ ホーム';
+  ['chPanel', 'vpPanel', 'drPanel'].forEach(id => $(id).classList.add('hidden')); $('mgMenu').classList.remove('hidden');
+  $('chCoins').innerHTML = `🪙 <b>${getCoins().toLocaleString()}</b> コイン`;
+  const seat = typeof drSaved === 'function' ? drSaved() : null;
+  $('mgMenu').innerHTML = MINIS.map(g => `<button class="mgCard ${g.id}" data-mg="${g.id}"><span class="mgArt">${g.art()}</span><span class="mgTxt"><b>${g.name}</b><small>${g.sub}</small>${g.id === 'draw' && seat ? '<em>座ったままの卓があります</em>' : ''}</span></button>`).join('');
+}
+let MG = null;   // 今開いているミニゲーム（null は選ぶ画面）
 function showMiniGame(g) {
-  if (CH.busy) return;
-  document.querySelectorAll('[data-mg]').forEach(b => b.classList.toggle('on', b.dataset.mg === g));
+  const def = MINIS.find(m => m.id === g); if (!def || CH.busy) return;
+  MG = g;
+  if (CH.done) resetChohan(); if ($('mini').classList.contains('vpDone')) resetVP();
+  $('miniTitle').textContent = def.name; $('btnMiniBack').textContent = '‹ ミニゲーム'; $('mgMenu').classList.add('hidden');
   $('chPanel').classList.toggle('hidden', g !== 'chohan'); $('vpPanel').classList.toggle('hidden', g !== 'vp'); $('drPanel').classList.toggle('hidden', g !== 'draw');
+  if (g === 'draw') $('drArt').innerHTML = def.art();
   if (g === 'vp') renderVP(); else if (g === 'draw') renderDrawLobby(); else renderChohan();
 }
 
@@ -2538,11 +2557,11 @@ updatePendingLabel(); sendPending().then(rebuildBook, rebuildBook);   // 送っ�
 $('btnStats').onclick = showStats;
 $('btnAch').onclick = showAch;
 $('btnMini').onclick = showMini;
-document.querySelectorAll('[data-mg]').forEach(b => b.onclick = () => { if (VP.phase === 'draw') return; lsSet('pokerMiniLast', b.dataset.mg); showMiniGame(b.dataset.mg); });
+$('mgMenu').addEventListener('click', (e) => { const b = e.target.closest('[data-mg]'); if (b) showMiniGame(b.dataset.mg); });
 $('vpGo').onclick = vpGo;
 $('vpCards').addEventListener('click', (e) => { const el = e.target.closest('[data-vpi]'); if (!el || VP.phase !== 'draw') return; const i = +el.dataset.vpi; VP.hold[i] = !VP.hold[i]; renderVP(); });
 $('vpBets').addEventListener('click', (e) => { const b = e.target.closest('[data-vpbet]'); if (!b || b.disabled) return; VP.bet = +b.dataset.vpbet; renderVP(); });
-$('btnMiniBack').onclick = () => { if (CH.busy || VP.phase === 'draw') return; $('mini').classList.add('hidden'); $('start').classList.remove('hidden'); sendPending(); };
+$('btnMiniBack').onclick = () => { if (CH.busy || VP.phase === 'draw') return; if (MG) return showMiniMenu(); $('mini').classList.add('hidden'); $('start').classList.remove('hidden'); sendPending(); };
 $('chBets').addEventListener('click', (e) => { const b = e.target.closest('[data-chbet]'); if (!b || b.disabled || CH.busy) return; CH.bet = +b.dataset.chbet; renderChohan(); });
 document.querySelectorAll('[data-pickch]').forEach(b => b.onclick = () => playChohan(b.dataset.pickch));
 $('btnAchBack').onclick = () => { $('ach').classList.add('hidden'); $('start').classList.remove('hidden'); };

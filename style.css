@@ -953,3 +953,24 @@ body{position:fixed;inset:0;padding:calc(env(safe-area-inset-top) + 16px) 0 env(
 #champFx .champText small{font-size:17px;margin-top:10px}
 #champFx i{animation-name:confettiFull;width:8px;height:13px}
 @keyframes confettiFull{0%{opacity:1;transform:translate(0,0) rotate(0)}100%{opacity:.9;transform:translate(var(--x),110vh) rotate(var(--r))}}
+
+/* 一騎打ちに変わる瞬間（12/24）：暗くなる → 2本の剣が左右から飛び込み、0.48 秒でぶつかる → 光と火花と小さな揺れ → 文字 → 黒と金の台（全部で 2.8 秒） */
+#stageFx.duel{position:fixed;inset:0;z-index:60;display:block;overflow:hidden;background:#050403;pointer-events:auto}
+#stageFx.duel.run{animation:dlBg 2.8s linear both}
+.dlIn{position:absolute;inset:0;animation:dlShake .32s linear .48s both}
+.dlSpark{position:absolute;inset:0;background:url(fx/duel_spark.jpg?v=1) center/cover no-repeat;transform-origin:50% 38%;
+  -webkit-mask:radial-gradient(ellipse 74% 66% at 50% 45%,#000 72%,transparent 100%);mask:radial-gradient(ellipse 74% 66% at 50% 45%,#000 72%,transparent 100%);animation:dlSpark 2.3s cubic-bezier(.1,.8,.3,1) .47s both}
+.dlSword{position:absolute;left:50%;top:38%;height:53vh;aspect-ratio:242/1178;background:url(fx/duel_sword.webp?v=1) center/100% 100% no-repeat;transform-origin:0 0;filter:drop-shadow(0 6px 10px rgba(0,0,0,.55))}
+.dlSword.l{animation:dlL 2.6s both .2s} .dlSword.r{animation:dlR 2.6s both .2s}
+.dlHit{position:absolute;left:50%;top:38%;width:120vh;height:120vh;margin:-60vh 0 0 -60vh;border-radius:50%;background:radial-gradient(closest-side,#fff 0,rgba(255,246,214,.95) 12%,rgba(255,210,110,.5) 34%,transparent 70%);animation:dlHit .75s ease-out .47s both}
+#stageFx.duel.run .dlTxt b,#stageFx.duel.run .dlTxt small{animation:none}
+.dlTxt{position:absolute;left:0;right:0;top:73%;text-align:center;animation:dlTxt .4s cubic-bezier(.2,1.5,.4,1) .85s both}
+#stageFx .dlTxt b{display:block;font-size:50px;letter-spacing:.16em;margin:0 0 0 .16em;text-shadow:0 0 16px rgba(243,220,154,.7),0 3px 8px #000}
+#stageFx .dlTxt small{display:block;margin-top:8px;font-size:16px}
+@keyframes dlBg{0%{opacity:0}7%{opacity:1}80%{opacity:1}100%{opacity:0}}
+@keyframes dlL{0%{transform:translate(-110vw,34vh) rotate(8deg) translate(-50%,-42%);animation-timing-function:cubic-bezier(.5,.1,.9,.7)}10.8%{transform:translate(0,0) rotate(33deg) translate(-50%,-42%);animation-timing-function:ease-out}16%{transform:translate(-9px,5px) rotate(30deg) translate(-50%,-42%)}26%,100%{transform:translate(0,0) rotate(33deg) translate(-50%,-42%)}}
+@keyframes dlR{0%{transform:translate(110vw,34vh) rotate(-8deg) scaleX(-1) translate(-50%,-42%);animation-timing-function:cubic-bezier(.5,.1,.9,.7)}10.8%{transform:translate(0,0) rotate(-33deg) scaleX(-1) translate(-50%,-42%);animation-timing-function:ease-out}16%{transform:translate(9px,5px) rotate(-30deg) scaleX(-1) translate(-50%,-42%)}26%,100%{transform:translate(0,0) rotate(-33deg) scaleX(-1) translate(-50%,-42%)}}
+@keyframes dlHit{0%{opacity:0;transform:scale(.1)}12%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(.45)}}
+@keyframes dlSpark{0%{opacity:0;transform:scale(.25)}4%{opacity:1}35%{transform:scale(1)}100%{opacity:1;transform:scale(1.07)}}
+@keyframes dlShake{0%,100%{transform:none}15%{transform:translate(-7px,5px)}35%{transform:translate(6px,-5px)}55%{transform:translate(-4px,-3px)}78%{transform:translate(3px,2px)}}
+@keyframes dlTxt{0%{opacity:0;transform:scale(1.7)}100%{opacity:1;transform:scale(1)}}

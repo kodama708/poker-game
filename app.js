@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261224154325';
+const APP_VERSION = '20261224154923';
 // iPhone のホーム画面アプリは古い版を覚えていることがあるので、開いたときに新しい版があれば読み直す
 (async () => {
   try {
@@ -338,6 +338,8 @@ const faceSrc = (id) => `faces/small/${id}.jpg?v=${FACE_VER}`;
 const FACE_IMG = {}, FACE_BAD = {};
 // 先に読み込んで持っておく。卓は何度も描き直すので、そのたびに顔がちらつくのを防ぐ
 if (typeof Image === 'function') ROSTER.forEach(r => { const im = FACE_IMG[r.id] = new Image(); im.onerror = () => { FACE_BAD[r.id] = true; }; im.src = faceSrc(r.id); });
+// ネオンの台の画像も先に読み込む（台が変わる瞬間に、絵が遅れて出るのを防ぐ。style.css の ?v= とそろえる）（12/24）
+const TABLE_IMG = typeof Image === 'function' ? ['neon_top', 'neon_mid', 'neon_bottom'].map(n => { const im = new Image(); im.src = `table/${n}.jpg?v=1`; return im; }) : [];
 function faceSVG(id) { const r = ROSTER.find(x => x.id === id); return r ? illustSVG({ id, ...r.look }, 100) : ''; }
 function faceErr(img, id) { FACE_BAD[id] = true; if (img.parentNode) img.outerHTML = faceSVG(id); }
 function faceOf(who) {

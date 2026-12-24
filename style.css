@@ -917,4 +917,15 @@ body{position:fixed;inset:0;padding:calc(env(safe-area-inset-top) + 16px) 0 env(
 .feltImg .b{background-image:url(table/green_bottom.jpg?v=1)}
 /* 真ん中の紋章：いつもポットの箱と同じ中心に置く */
 .feltEm{position:absolute;left:50%;top:46%;width:49.5%;aspect-ratio:1;transform:translate(-50%,-50%);pointer-events:none;background:url(table/emblem.png?v=1) center/100% 100% no-repeat}
-#table.st1 .feltImg,#table.st2 .feltImg,#table.st1 .feltEm,#table.st2 .feltEm{display:none}
+#table.st2 .feltImg,#table.st2 .feltEm{display:none}
+/* ネオンの台（残り3人、12/24）：形の作りは深緑の台と同じ。光のにじみとゆっくりした明滅はコードで足す */
+#table.st1 .feltImg .t{background-image:url(table/neon_top.jpg?v=1)}
+#table.st1 .feltImg .m{background-image:url(table/neon_mid.jpg?v=1)}
+#table.st1 .feltImg .b{background-image:url(table/neon_bottom.jpg?v=1)}
+#table.st1 .felt{box-shadow:0 0 0 21px #0b0810,0 0 20px 23px rgba(46,230,255,.4),0 0 46px 26px rgba(255,90,217,.22),0 18px 40px rgba(0,0,0,.8)}
+#table.st1 .felt::after{content:none}
+/* 真ん中の2本の輪と文字（ポットの箱と同じ中心） */
+#table.st1 .feltEm{background:none;width:47%;border:2px solid rgba(150,100,215,.5);border-radius:50%}
+#table.st1 .feltEm::before{content:"";position:absolute;inset:5px;border:1px solid rgba(150,100,215,.45);border-radius:50%}
+#table.st1 .feltEm::after{content:"HIGH STAKES";position:absolute;left:50%;top:21%;transform:translate(-50%,-50%);margin-left:.1em;white-space:nowrap;
+  font:600 11px/1 Georgia,"Times New Roman",serif;letter-spacing:.2em;color:#ff8ae6;text-shadow:0 0 6px rgba(255,90,217,.9),0 0 14px rgba(255,90,217,.6)}

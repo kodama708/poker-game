@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261225011918';
+const APP_VERSION = '20261225012614';
 // iPhone のホーム画面アプリは古い版を覚えていることがあるので、開いたときに新しい版があれば読み直す
 (async () => {
   try {
@@ -43,7 +43,8 @@ const RFI_CHART = {
 // 段級位・コイン・分析は全部ハンドの記録から計算するので、記録が混ざらなければ全部別々になる
 const DATA_REPOS = { a: 'kodama708/poker-data', b: 'kodama708/poker-data-partner' };
 const LS_TOKEN = 'pokerDataToken', LS_TABLE = 'pokerPreflop', LS_WHO = 'pokerWho';
-const dataUrl = (path) => 'https://api.github.com/repos/' + (DATA_REPOS[lsGet(LS_WHO)] || DATA_REPOS.a) + '/contents/' + path;
+const dataApi = (path) => 'https://api.github.com/repos/' + (DATA_REPOS[lsGet(LS_WHO)] || DATA_REPOS.a) + path;
+const dataUrl = (path) => dataApi('/contents/' + path);
 // トーナメントで持ち点が少ないときのプッシュ・オア・フォールドの表（自分たちで計算、tools/pushfold/）（12/17）
 let PF = null;
 async function loadPushFold() {
@@ -1250,15 +1251,17 @@ async function loadAllHands() {
   const token = lsGet(LS_TOKEN); const cache = getHandCache(); let note = '';
   if (token) {
     try {
-      const r = await fetch(dataUrl('hands'), { headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json' }, cache: 'no-store' });
+      // 一覧は Git Trees API で取る（12/25）。contents の一覧は1フォルダ1,000件までしか返らず、それを超えると新しいスマホで記録が欠けるため（こちらは10万件まで）
+      const r = await fetch(dataApi('/git/trees/HEAD:hands'), { headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json' }, cache: 'no-store' });
       if (r.status === 404) { /* まだ1回も送っていない */ }
       else if (!r.ok) throw new Error('HTTP ' + r.status);
       else {
-        const list = await r.json();
-        for (const f of list) {
-          if (!f.name.endsWith('.json') || cache[f.name]) continue;
-          const g = await fetch(f.url, { headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github.raw+json' } });
-          if (g.ok) cache[f.name] = JSON.parse(await g.text());
+        const j = await r.json();
+        if (j.truncated) note = '記録が多すぎて、一部を読めていません';
+        for (const f of j.tree) {
+          if (!f.path.endsWith('.json') || cache[f.path]) continue;
+          const g = await fetch(dataUrl('hands/' + f.path), { headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github.raw+json' } });
+          if (g.ok) cache[f.path] = JSON.parse(await g.text());
         }
         setHandCache(cache);
       }

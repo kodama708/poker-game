@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261224170211';
+const APP_VERSION = '20261224171527';
 // iPhone のホーム画面アプリは古い版を覚えていることがあるので、開いたときに新しい版があれば読み直す
 (async () => {
   try {
@@ -408,7 +408,7 @@ function startHand(first) {
   G.potOpened = false; G.humanActedPre = false; G.preActs = [];
   G.winCards = null; G.sdFocus = null; G.equity = null; G.reserve = null; updateReserveBtn();
   for (const p of G.players) {
-    Object.assign(p, { bet: 0, total: 0, folded: false, allIn: false, acted: false, cards: [], last: p.note || '', win: 0, showCards: false });
+    Object.assign(p, { bet: 0, total: 0, folded: false, allIn: false, acted: false, cards: [], last: p.note || '', win: 0, back: 0, sdr: null, showCards: false });
     p.note = '';
     if (p.out) { p.folded = true; p.last = ''; }
     else if (p.stack <= 0) { p.folded = true; p.last = '休み'; }
@@ -604,6 +604,8 @@ function showdown() {
     prev = lv;
     if (!amount) continue;
     if (!elig.length) { contributors[0].stack += amount; continue; }
+    // 相手の持ち点を超えて賭けた分は、だれとも勝負していないので、戻るだけ（勝ちに数えない。12/24）
+    if (contributors.length === 1) { contributors[0].stack += amount; contributors[0].back = amount; continue; }
     const best = Math.max(...elig.map(p => p.res.v));
     const winners = elig.filter(p => p.res.v === best);
     const share = Math.floor(amount / winners.length / 50) * 50;
@@ -612,9 +614,12 @@ function showdown() {
     const order = winners.slice().sort((a, b) => ((a.id - G.button - 1 + NSEAT) % NSEAT) - ((b.id - G.button - 1 + NSEAT) % NSEAT));
     for (const w of order) { const add = share + (rest > 0 ? rest : 0); rest = 0; w.stack += add; w.win += add; }
   }
-  const ws = G.players.filter(p => p.win > 0);
+  // 勝ち負けは役の強さで決める。いちばん強い人が勝ち（同じなら引き分け）、ほかの人は点が一部入っても負け（12/24）
+  const top = Math.max(...live.map(p => p.res.v)), tops = live.filter(p => p.res.v === top);
+  live.forEach(p => { p.sdr = p.res.v !== top ? 'lose' : tops.length > 1 ? 'tie' : 'win'; });
+  const ws = G.players.filter(p => p.win > 0).sort((a, b) => b.res.v - a.res.v);
   setSdFocus(ws[0].id);   // 最初は勝った人の役の5枚を光らせる。対決表の行を押すと切り替わる（12/17）
-  const txt = ws.map(w => `${w.human ? 'あなた' : w.name}（${HAND_NAMES[w.res.cat]}）+${fmtC(w.win)}`).join('、');
+  const txt = ws.map(w => `${w.human ? 'あなた' : w.name}（${HAND_NAMES[w.res.cat]}）${w.sdr === 'lose' ? '別のポット' : ''}+${fmtC(w.win)}`).join('、');
   endHand('ショーダウン：' + txt);
 }
 
@@ -2297,8 +2302,8 @@ function humanAct(kind, to) {
 // 画面の描画
 // =========================================================
 // 席の位置（自分から時計回り、%）。自分は左下、真ん中の下は自分の手札の場所
-const SEAT_XY = [[19, 88], [12, 43], [12, 20], [50, 12.5], [88, 20], [88, 43]];   // 常連の顔が手札で隠れすぎないように、手札を下へずらしたぶん席を調整（12/17）   // 上の席を少し下げた（12/17、吹き出しがヘッダーに当たらないように）
-const BET_XY  = [[35, 76], [29, 31], [29, 22], [50, 29], [71, 22], [71, 31]];   // チップの枚数で出すと数字が長くなるので、横の席のチップを名札から少し離した（12/17）
+const SEAT_XY = [[17, 89], [10.5, 44], [10.5, 18.5], [50, 10.5], [89.5, 18.5], [89.5, 44]];   // 常連の顔が手札で隠れすぎないように、手札を下へずらしたぶん席を調整（12/17）   // 上の席を少し下げた（12/17、吹き出しがヘッダーに当たらないように）
+const BET_XY  = [[35, 76], [22.5, 40], [23.5, 25.5], [50, 30], [76.5, 25.5], [77.5, 40]];   // チップの枚数で出すと数字が長くなるので、横の席のチップを名札から少し離した（12/17）
 const BTN_XY  = [[31, 81], [24, 37], [24, 14], [64, 8], [76, 14], [76, 37]];
 
 // ---------- アニメーション（12/17、テンポ重視：1つ 0.2〜0.3 秒） ----------
@@ -2346,9 +2351,9 @@ function chipPiles(c, maxPiles) {
   CHIP_DENOMS.forEach(([, col], i) => { let n = cnt[i]; while (n > 0) { out.push([col, Math.min(n, PILE_MAX)]); n -= PILE_MAX; } });
   return out.slice(0, maxPiles);
 }
-function chipStack(c, big = false) {
+function chipStack(c, big = false, max = 4) {
   const size = big ? 24 : 18, step = big ? 4 : 3;
-  const piles = chipPiles(c, big ? 6 : 4);
+  const piles = chipPiles(c, big ? 6 : max);
   const tall = Math.max(...piles.map(([, n]) => n));
   const h = piles.map(([col, n]) => {
     let s = '';
@@ -2399,7 +2404,7 @@ function render() {
   const wc = G.winCards;
   const hl = (c) => !wc || !c ? '' : (wc.has(ck(c)) ? 'win' : 'dim');
   const TW = $('table').clientWidth || 380, TH = $('table').clientHeight || 500, hn = G.handNo;
-  const fromC = (x, y) => `--dx:${Math.round((50 - x) / 100 * TW)}px;--dy:${Math.round((46 - y) / 100 * TH)}px;`;   // 卓の真ん中から見た位置
+  const fromC = (x, y) => `--dx:${Math.round((50 - x) / 100 * TW)}px;--dy:${Math.round((48 - y) / 100 * TH)}px;`;   // 卓の真ん中から見た位置
   const dealOrd = (i) => (i - G.button - 1 + NSEAT) % NSEAT;   // SB から順に配る
   // B：場のカードをめくる（フロップは3枚を少しずつずらす）
   $('board').innerHTML = [0, 1, 2, 3, 4].map(i => {
@@ -2438,16 +2443,17 @@ function render() {
     if (!(bigPot && p.win > 0) || !anim(key, 250, 950)) return fmtC(p.stack);
     return `<span data-cu="${key}" data-from="${p.stack - p.win}" data-to="${p.stack}">${fmtC(p.stack - p.win)}</span>`;
   };
+  const won = (p) => G.handOver && p.win > 0 && !(sd && p.sdr === 'lose');   // 負けた人が別のポットを取っただけなら、勝ちとは出さない
   G.players.forEach((p, i) => {
     const k = (i - ME + NSEAT) % NSEAT;
     const [x, y] = SEAT_XY[k];
     // トーナメントで抜けた人は空席（順位を出す）
-    if (p.out) { html += `<div class="seat out face" style="left:${x}%;top:${y}%"><div class="faceImg">${faceOf(p.who)}</div><div class="plate"><span class="pn">${p.place}位</span>${p.name || ''}</div></div>`; return; }
-    const cls = ['seat', p.human ? 'me' : '', p.folded ? 'folded' : '', (G.handOver && p.win > 0) ? 'winner' : '', (bigPot && p.win > 0) ? 'bigwin' : '', (p.human && G.champFx) ? 'champ' : '', (!G.handOver && G.toAct === i && canAct(p)) ? 'turn' : ''].join(' ');
+    if (p.out) { html += `<div class="seat out face ${k === 1 || k === 2 ? 'sl' : k > 3 ? 'sr' : 'st'}" style="left:${x}%;top:${y}%"><div class="faceImg">${faceOf(p.who)}</div><div class="plate"><span class="pn">${p.place}位</span>${p.name || ''}</div></div>`; return; }
+    const cls = ['seat', p.human ? 'me' : '', p.folded ? 'folded' : '', won(p) ? 'winner' : '', (sd && p.sdr === 'lose') ? 'loser' : '', sd ? 'insd' : '', (bigPot && won(p)) ? 'bigwin' : '', (p.human && G.champFx) ? 'champ' : '', (!G.handOver && G.toAct === i && canAct(p)) ? 'turn' : ''].join(' ');
     let mini = '';
     if (!p.human && !p.folded && p.cards.length) {
       const sidx = G.players.filter(o => o.showCards && !o.human && !o.folded).indexOf(p);
-      mini = `<div class="mini">${p.showCards
+      mini = `<div class="mini ${p.showCards ? 'show' : ''}">${p.showCards
         // E：見せるときは1枚ずつめくる
         ? p.cards.map((c, j) => withAnim(cardHTML(c, handHl(p, c)), 'a-flip', anim(`s${hn}-${i}-${j}`, sidx * 120 + j * 60, 240))).join('')
         // A：配る
@@ -2457,33 +2463,35 @@ function render() {
     let muck = '';
     if (!p.human && p.folded && p.last === 'フォールド') { const a = anim(`m${hn}-${i}`, 0, 300); if (a) muck = `<div class="muck" style="${fromC(x, y)}${a}">${cardHTML(null, 'back')}${cardHTML(null, 'back')}</div>`; }
     if (!p.human) {   // 常連は顔の絵。名前と持ち点は、丸の上の札に出す
-      html += `<div class="${cls} face" data-who="${p.who}" style="left:${x}%;top:${y}%">
+      html += `<div class="${cls} face ${k === 1 || k === 2 ? 'sl' : k > 3 ? 'sr' : 'st'}" data-who="${p.who}" style="left:${x}%;top:${y}%">
       <div class="faceImg">${faceOf(p.who)}</div>
-      ${(G.handOver && p.win > 0) ? `<div class="bubble win a-pop" style="${anim(`w${hn}-${i}`, 250, 200) || ''}">勝ち ＋${fmtC(p.win)}</div>` : (p.last ? `<div class="bubble a-pop" style="${anim(`u${hn}-${i}-${p.actN}-${p.last}`, 0, 200) || 'animation:none'}">${p.last}</div>` : '')}
+      ${won(p) ? `<div class="bubble win a-pop" style="${anim(`w${hn}-${i}`, 250, 200) || ''}">${sd && p.sdr === 'tie' ? '引き分け' : '勝ち'} ＋${fmtC(p.win)}</div>` : sd && p.sdr === 'lose' ? `<div class="bubble lose">負け</div>` : (p.last ? `<div class="bubble a-pop" style="${anim(`u${hn}-${i}-${p.actN}-${p.last}`, 0, 200) || 'animation:none'}">${p.last}</div>` : '')}
       <div class="plate"><span class="pn">${posOf(i)}</span>${p.name}<b>${stackNum(p, i)}</b></div>${eqTag(i)}
       ${G.showType ? `<div class="typ">${p.type === '仙人' ? '？' : p.type}</div>` : ''}
       ${mini}${muck}</div>`;
     } else
     html += `<div class="${cls}" style="left:${x}%;top:${y}%">
-      ${(G.handOver && p.win > 0) ? `<div class="bubble win a-pop" style="${anim(`w${hn}-${i}`, 250, 200) || ''}">勝ち ＋${fmtC(p.win)}</div>` : (p.last ? `<div class="bubble a-pop" style="${anim(`u${hn}-${i}-${p.actN}-${p.last}`, 0, 200) || 'animation:none'}">${p.last}</div>` : '')}
+      ${won(p) ? `<div class="bubble win a-pop" style="${anim(`w${hn}-${i}`, 250, 200) || ''}">${sd && p.sdr === 'tie' ? '引き分け' : '勝ち'} ＋${fmtC(p.win)}</div>` : sd && p.sdr === 'lose' ? `<div class="bubble lose">負け</div>` : (p.last ? `<div class="bubble a-pop" style="${anim(`u${hn}-${i}-${p.actN}-${p.last}`, 0, 200) || 'animation:none'}">${p.last}</div>` : '')}
       <div class="pos">${posOf(i)}</div>
       <div class="stk">${stackNum(p, i)}</div>${eqTag(i)}${p.human && G.champFx ? CROWN_SVG : ''}
       ${!p.human && G.showType ? `<div class="typ">${p.type}</div>` : (p.human ? '<div class="typ">あなた</div>' : '')}
       ${mini}${muck}</div>`;
-    if (p.bet > 0) { const [bx, by] = BET_XY[k]; html += `<div class="betchip" style="left:${bx}%;top:${by}%">${chipStack(p.bet)}<b>${fmtC(p.bet)}</b></div>`; }
+    if (p.bet > 0) { const [bx, by] = BET_XY[k]; html += `<div class="betchip ${k === 1 || k === 2 ? 'sl' : k > 3 ? 'sr' : ''}" style="left:${bx}%;top:${by}%">${chipStack(p.bet, false, k === 2 || k === 4 ? 1 : k ? 2 : 4)}<b>${fmtC(p.bet)}</b></div>`; }
     if (i === G.button) { const [dx, dy] = BTN_XY[k]; html += `<div class="dealer" style="left:${dx}%;top:${dy}%">D</div>`; }
   });
   const cp = collectedPot();
   const winners = G.handOver ? G.players.filter(p => p.win > 0) : [];
   if (sd) {
     // 対決表：戦った人を縦に並べる（勝った人が上）。行を押すと、その人の役の5枚が光る
-    const live = G.players.filter(p => !p.folded && p.res).sort((a, b) => (b.win - a.win) || (b.res.v - a.res.v));
-    const rows = live.map(p => `<div class="sdrow ${p.win > 0 ? 'won' : ''} ${p.id === G.sdFocus ? 'focus' : ''}" data-sd="${p.id}">` +
+    const live = G.players.filter(p => !p.folded && p.res).sort((a, b) => (b.res.v - a.res.v) || (b.win - a.win));
+    const SDW = { win: '勝ち', tie: '引き分け', lose: '負け' };
+    const sdNote = (p) => [p.win > 0 ? (p.sdr === 'lose' ? '別ポット' : '') + '＋' + fmtC(p.win) : '', p.back && !p.win ? '戻り ' + fmtC(p.back) : ''].filter(Boolean).join('・');
+    const rows = live.map(p => `<div class="sdrow ${p.sdr === 'lose' ? 'lost' : 'won'} ${p.id === G.sdFocus ? 'focus' : ''}" data-sd="${p.id}">` +
       `<span class="sdwho">${p.human ? 'あなた' : p.name}</span>` +
       `<span class="sdcards">${p.cards.map(c => cardHTML(c)).join('')}</span>` +
-      `<span class="sdres"><b>${HAND_NAMES[p.res.cat]}</b><small>${p.win > 0 ? '勝ち ＋' + fmtC(p.win) : '負け'}</small></span></div>`).join('');
+      `<span class="sdres"><b>${HAND_NAMES[p.res.cat]}</b><small>${sdNote(p)}</small></span><span class="sdw">${SDW[p.sdr]}</span></div>`).join('');
     const nShown = live.filter(p => !p.human).length;
-    html += `<div class="sdBox a-fade ${live.length > 3 ? 'many' : ''}" style="${anim(`sd${hn}`, 150 + nShown * 120, 200) || 'animation:none'}">${rows}<div class="sdhint">行を押すと、その人の役の5枚が光ります</div></div>`;
+    html += `<div class="sdBox a-fade ${live.length > 2 ? 'many' : ''}" style="${anim(`sd${hn}`, 150 + nShown * 120, 200) || 'animation:none'}">${rows}<div class="sdhint">行を押すと、その人の役の5枚が光ります</div></div>`;
   } else if (winners.length) {
     const rows = winners.map(w => `<div class="wrow"><b>${w.human ? 'あなた' : w.name} の勝ち</b>` +
       `<span>${w.res && G.street === 4 ? HAND_NAMES[w.res.cat] + '　' : ''}＋${fmtC(w.win)}</span></div>`).join('');
@@ -2588,3 +2596,8 @@ $('profClose').onclick = () => $('profBox').classList.add('hidden');
 $('profBox').addEventListener('click', (e) => { if (e.target.id === 'profBox') $('profBox').classList.add('hidden'); });
 $('bNext').onclick = () => { $('afterBtns').classList.add('hidden'); $('mainBtns').classList.remove('hidden'); startHand(false); };
 $('bRebuy').onclick = () => { G.players[ME].stack = START_STACK; $('bRebuy').classList.add('hidden'); $('bNext').disabled = false; render(); };
+
+// アイコンから開いたとき、画面の高さが時計の分だけ短くなり、いちばん下に帯が残る iPhone では、ホームバーの余白はその帯で足りる。
+// 二重にあけず、そのぶん卓を高くする（12/24）
+function fitBottom() { document.body.classList.toggle('shortView', !!navigator.standalone && screen.height - innerHeight >= 40); }
+if (typeof addEventListener === 'function') { addEventListener('resize', fitBottom); fitBottom(); }

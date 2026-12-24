@@ -66,7 +66,7 @@ header{display:flex;align-items:center;justify-content:space-between;padding:8px
 .stack.big .chip{width:24px;height:24px;border-width:4px}
 .chip.w{background:#d9d4c7;border-color:rgba(90,90,90,.7)} .chip.r{background:#c0392b} .chip.g{background:#2e8b57}
 .chip.k{background:#222} .chip.p{background:#7d3cb5}
-.potBox{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);display:flex;align-items:flex-end;gap:6px;
+.potBox{position:absolute;left:50%;top:48%;transform:translate(-50%,-50%);display:flex;align-items:flex-end;gap:6px;
   background:rgba(0,0,0,.35);border-radius:12px;padding:6px 10px}
 .potBox small{display:block;font-size:11px;color:var(--muted)}
 .potBox b{font-size:20px;color:var(--accent)}
@@ -910,7 +910,7 @@ body{position:fixed;inset:0;padding:calc(env(safe-area-inset-top) + 16px) 0 env(
 .feltImg .m{flex:1;margin:-1px 0;background-image:url(table/green_mid.jpg?v=1)}
 .feltImg .b{background-image:url(table/green_bottom.jpg?v=1)}
 /* 真ん中の紋章：いつもポットの箱と同じ中心に置く */
-.feltEm{position:absolute;left:50%;top:46%;width:49.5%;aspect-ratio:1;transform:translate(-50%,-50%);pointer-events:none;background:url(table/emblem.png?v=1) center/100% 100% no-repeat}
+.feltEm{position:absolute;left:50%;top:48%;width:49.5%;aspect-ratio:1;transform:translate(-50%,-50%);pointer-events:none;background:url(table/emblem.png?v=1) center/100% 100% no-repeat}
 /* ネオンの台（残り3人、12/24）：形の作りは深緑の台と同じ。光のにじみとゆっくりした明滅はコードで足す */
 #table.st1 .feltImg .t{background-image:url(table/neon_top.jpg?v=1)}
 #table.st1 .feltImg .m{background-image:url(table/neon_mid.jpg?v=1)}
@@ -1004,3 +1004,47 @@ body{position:fixed;inset:0;padding:calc(env(safe-area-inset-top) + 16px) 0 env(
 /* 絵の左上を切り欠いて、数字を置く場所を作る */
 :is(#table #board,#table #myHand,.cards.big,.vpSlot) .card:not(.back):not(.empty).court .art::before{content:"";position:absolute;left:-3px;top:-3px;width:calc(32% + 2px);height:calc(48% + 2px);background:#fdf9ee;border-radius:0 0 8px 0}
 :is(#table #board,#table #myHand,.cards.big,.vpSlot) .card:not(.back):not(.empty).court .art::after{content:"";position:absolute;left:-1.2px;top:-1.2px;width:32%;height:48%;border:solid #c9a24a;border-width:0 1.2px 1.2px 0;border-radius:0 0 8px 0}
+
+/* 卓の窮屈さを直す（12/24、実機の iPhone 13 の画面で）：伏せたカードは中身がないので小さくして、丸の内側の下に置く。
+   見せるときだけ大きくする。端の席の札は画面からはみ出さないように内側へ寄せる */
+body.shortView{padding-bottom:4px}
+.seat.face .mini{bottom:-17px;left:50%;transform:translateX(-50%)}
+.seat.face .mini .card.back{width:23px;height:32px;border-width:1.5px;border-radius:3px}
+.seat.face .mini.show{bottom:-20px;left:50%;transform:translateX(-50%)}
+.seat.face .mini.show .card{width:31px;height:43px;font-size:15px}
+.seat.face.sl .mini:not(.show){left:auto;right:-9px;transform:none}
+.seat.face.sr .mini:not(.show){left:-9px;transform:none}
+.seat.face.sl .plate{left:-8px;transform:none}
+.seat.face.sr .plate{left:auto;right:-8px;transform:none}
+/* 横の席のチップは、席の側をそろえて真ん中へ伸ばす（額が大きくてもポットや顔にかからない） */
+.betchip.sl{transform:translate(0,-50%)} .betchip.sr{transform:translate(-100%,-50%)}
+
+/* みんなを台の外側に座らせる（12/24）：台を細くして、顔が縁の外へ半分出るようにする。場のカードは細くした台の内側に収まる幅にする */
+#table .felt{left:11%;right:11%;top:10%}
+#table #board{gap:5px}
+#table #board .card{width:53px;height:75px}
+.seat.face.sl .plate{left:-5px}
+.seat.face.sr .plate{right:-5px}
+/* ショーダウンの勝ち負けをはっきり見せる（12/24）：表の右に「勝ち／負け」の札、負けた人は表も顔も暗く、勝った人は金色に光らせる */
+.sdBox{max-width:72%}
+.sdrow.lost>.sdwho,.sdrow.lost>.sdcards,.sdrow.lost>.sdres{opacity:.55}
+.sdrow.won{border-color:rgba(243,220,154,.75);background:linear-gradient(90deg,rgba(216,178,90,.36),rgba(216,178,90,.12))}
+.sdw{margin-left:auto;flex:none;min-width:38px;text-align:center;padding:2px 6px;border-radius:7px;font-size:13px;font-weight:700;white-space:nowrap}
+.sdrow.won .sdw{background:var(--gold2);color:#1a120b}
+.sdrow.lost .sdw{background:#33291f;color:#b9ab90}
+.sdBox.many .sdw{font-size:11px;padding:1px 5px;min-width:32px}
+.seat.face.loser .faceImg{filter:grayscale(.85) brightness(.5)}
+.seat.loser .bubble.lose{background:#2a211a;color:#b9ab90;border-color:#5a4a34}
+.seat.winner{box-shadow:0 0 0 3px var(--gold2),0 0 24px 6px rgba(243,220,154,.65)}
+.sdBox.many .sdres small{letter-spacing:-.02em}
+.sdBox.many .sdrow{padding:2px 5px;gap:6px}
+/* 対決表が横の席の持ち点を隠さないように、表を詰め、決着のあいだは札の BTN などの印を外して短くする */
+.sdrow,.sdBox.many .sdrow{gap:5px;padding-left:4px;padding-right:4px}
+.sdBox{padding:4px}
+.sdwho{min-width:38px;font-size:12.5px}
+.sdcards{gap:2px}
+.sdcards .card{width:26px;height:37px}
+.sdw{padding:2px 5px;min-width:34px;font-size:12px}
+.sdBox.many .sdwho{font-size:12px;min-width:36px}
+.seat.face.insd .plate .pn{display:none}
+.seat.face.insd .plate{padding-left:7px}

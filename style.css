@@ -1083,3 +1083,32 @@ body.shortView{padding-bottom:4px}
 .aFace.f2{width:62px;height:62px;right:14px;top:calc(50% - 2px);z-index:1}
 .mgArt.lobby .aFace.f0{right:86px}.mgArt.lobby .aFace.f1{right:146px}.mgArt.lobby .aFace.f2{right:42px}
 .vpGo.act{flex:0 0 64px}
+
+/* 今の役（12/25）：左下。明朝の金の文字と、糸に通したひし形8つ（役の強さ。ワンペア＝1つ … ストレートフラッシュ＝8つ） */
+#handBadge{position:absolute;left:14px;bottom:38px;z-index:14;width:166px;pointer-events:none}
+#handBadge.hidden{display:none}
+#handBadge b{display:block;white-space:nowrap;font:700 27px/1.25 "Hiragino Mincho ProN","Noto Serif CJK JP","Noto Serif JP",serif;letter-spacing:.06em;
+  background:linear-gradient(100deg,#d8b25a 0%,#fff3c9 32%,#e3bd62 58%,#b98a35 100%);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 1px 6px rgba(243,200,100,.35))}
+#bottom:has(#raisePanel:not(.hidden)) #handBadge{display:none}
+#handBadge.l{width:176px}
+#handBadge.m b{font-size:24px;letter-spacing:.02em}
+#handBadge.l b{font-size:17px;letter-spacing:0;line-height:34px}
+#handBadge.none b{font-size:17px;font-weight:400;line-height:34px;letter-spacing:.14em;background:none;color:#a59c87;filter:none}
+#handBadge .gems{position:relative;display:flex;justify-content:space-between;align-items:center;width:150px;height:14px;margin-top:5px}
+#handBadge .gems::before{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:linear-gradient(90deg,rgba(216,178,90,.75),rgba(216,178,90,.18))}
+#handBadge .gems i{position:relative;width:7px;height:7px;transform:rotate(45deg);background:#17110c;border:1px solid rgba(216,178,90,.45)}
+#handBadge .gems i.on{background:linear-gradient(135deg,#fff3c9,#d8a63f);border-color:#f3dc9a}
+#handBadge .gems i.top{width:10px;height:10px;margin:0 -1.5px;box-shadow:0 0 9px 2px rgba(255,212,94,.8)}
+#handBadge.up b{animation:hbSheen .9s ease-out both}
+#handBadge.up .gems i.top{animation:hbPop .5s .15s ease-out both}
+@keyframes hbSheen{from{background-position:100% 0;opacity:.2;transform:translateY(5px)}40%{opacity:1;transform:none}to{background-position:0 0}}
+@keyframes hbPop{from{transform:rotate(45deg) scale(.2)}60%{transform:rotate(45deg) scale(1.7)}to{transform:rotate(45deg) scale(1)}}
+@media (prefers-reduced-motion:reduce){#handBadge.up b,#handBadge.up .gems i.top{animation:none}}
+#table .card.now{outline:2.5px solid #ffd45e;outline-offset:-1px;box-shadow:0 0 14px 3px rgba(255,212,94,.65)!important}
+/* メニューのオン・オフ */
+.swRow{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;padding:10px 2px;background:none;border:0;color:var(--text);text-align:left;font:inherit}
+.swRow b{display:block;font-size:15px;font-weight:600} .swRow small{display:block;margin-top:2px;font-size:12px;color:var(--muted)}
+.sw{flex:0 0 46px;height:28px;border-radius:14px;background:#2a221b;border:1px solid rgba(216,178,90,.35);position:relative;transition:background .2s}
+.sw::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#8d8471;transition:transform .2s,background .2s}
+.swRow.on .sw{background:linear-gradient(#d8b25a,#a27a2e)} .swRow.on .sw::after{transform:translateX(18px);background:#fff8e2}

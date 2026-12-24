@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261225012614';
+const APP_VERSION = '20261225022847';
 // iPhone のホーム画面アプリは古い版を覚えていることがあるので、開いたときに新しい版があれば読み直す
 (async () => {
   try {
@@ -2424,11 +2424,40 @@ function updateStage() {
   stageTimers.push(setTimeout(() => felt.classList.remove('lightup'), 3600));
 }
 
+// 今の役（12/25、役を覚えている途中の人のため）：2〜7枚から一番強い5枚を選び、役になっているカードだけを返す（ワンペアなら2枚。余りのカードは入れない）
+function nowHand(cards) {
+  const n = cards.length, k = Math.min(5, n);
+  let best = cards, bv = -1;
+  const pick = (i, a) => { if (a.length === k) { const v = eval7(a).v; if (v > bv) { bv = v; best = a; } return; } for (let j = i; j < n; j++) pick(j + 1, a.concat(cards[j])); };
+  pick(0, []);
+  const cat = eval7(best).cat, same = (c) => best.filter(o => o.r === c.r).length;
+  const use = cat === 0 ? [] : [1, 2, 3, 7].includes(cat) ? best.filter(c => same(c) >= 2) : best;
+  return { cat, use: new Set(use.map(ck)) };
+}
+// 表示のオン・オフ（ホームのメニュー）。選んでいなければ、彼女（b）はオン、自分（a）はオフから始める（12/25）
+const LS_HANDHELP = 'pokerHandHelp';
+const handHelpOn = () => { const v = lsGet(LS_HANDHELP); return v ? v === '1' : lsGet(LS_WHO) === 'b'; };
+function updateHandHelpBtn() { const b = $('btnHandHelp'), on = handHelpOn(); b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }
+let hbKey = null;
+function showHandBadge(nh) {   // 左下の「今の役」。役が変わったときだけ描き直して光らせる（render は何度も走るため）
+  const el = $('handBadge'), key = nh ? G.handNo + ':' + nh.cat : '';
+  if (key === hbKey) return;
+  hbKey = key;
+  if (!nh) { el.className = 'hidden'; return; }
+  const name = nh.cat ? HAND_NAMES[nh.cat] : 'まだ役なし';
+  el.innerHTML = `<b>${name}</b><span class="gems">${[1, 2, 3, 4, 5, 6, 7, 8].map(n => `<i class="${n <= nh.cat ? 'on' : ''}${n === nh.cat ? ' top' : ''}"></i>`).join('')}</span>`;
+  el.className = nh.cat ? 'up' + (name.length > 6 ? ' l' : name.length > 5 ? ' m' : '') : 'none';
+}
+
 function render() {
   updateStage();
   $('handNo').textContent = `ハンド ${G.handNo}`;
   const wc = G.winCards;
-  const hl = (c) => !wc || !c ? '' : (wc.has(ck(c)) ? 'win' : 'dim');
+  const me0 = G.players[ME];
+  const nh = handHelpOn() && !G.handOver && G.street !== 4 && me0.cards.length && !me0.folded ? nowHand(me0.cards.concat(G.board)) : null;
+  const now = (c) => nh && c && nh.use.has(ck(c)) ? 'now' : '';
+  const hl = (c) => !wc || !c ? now(c) : (wc.has(ck(c)) ? 'win' : 'dim');
+  showHandBadge(nh);
   const TW = $('table').clientWidth || 380, TH = $('table').clientHeight || 500, hn = G.handNo;
   const fromC = (x, y) => `--dx:${Math.round((50 - x) / 100 * TW)}px;--dy:${Math.round((48 - y) / 100 * TH)}px;`;   // 卓の真ん中から見た位置
   const dealOrd = (i) => (i - G.button - 1 + NSEAT) % NSEAT;   // SB から順に配る
@@ -2441,7 +2470,7 @@ function render() {
   const me = G.players[ME];
   // 手札の光らせ方：ショーダウンでは、選んだ人の手札だけ役の5枚を光らせ、ほかの人の手札は暗くしない（12/17）
   const sd = G.street === 4 && G.sdFocus != null;
-  const handHl = (p, c) => sd ? (p.id === G.sdFocus ? hl(c) : '') : (p.win > 0 ? hl(c) : (wc ? 'dim' : ''));
+  const handHl = (p, c) => sd ? (p.id === G.sdFocus ? hl(c) : '') : (p.win > 0 ? hl(c) : (wc ? 'dim' : now(c)));
   // A：配る（自分の手札も、真ん中から飛んでくる）
   $('myHand').innerHTML = me.cards.length ? me.cards.map((c, j) => withAnim(cardHTML(c, me.folded ? 'dim' : handHl(me, c)), 'a-deal',
     anim(`d${hn}-${ME}-${j}`, (j * NSEAT + dealOrd(ME)) * 35, 220) && (fromC(66, 89) + anim(`d${hn}-${ME}-${j}`, (j * NSEAT + dealOrd(ME)) * 35, 220)))).join('') : cardHTML(null) + cardHTML(null);
@@ -2554,7 +2583,8 @@ function render() {
 // =========================================================
 // ボタンの割り当て
 // =========================================================
-$('btnMenu').onclick = () => $('menuBox').classList.remove('hidden');
+$('btnMenu').onclick = () => { updateHandHelpBtn(); $('menuBox').classList.remove('hidden'); };
+$('btnHandHelp').onclick = () => { lsSet(LS_HANDHELP, handHelpOn() ? '0' : '1'); updateHandHelpBtn(); };
 $('menuClose').onclick = () => $('menuBox').classList.add('hidden');
 $('menuBox').onclick = (e) => { if (e.target.id === 'menuBox') $('menuBox').classList.add('hidden'); };
 // 鍵の保存（12/25）：開ける置き場所を確かめてから入れる。途中で別の人の鍵に替わると記録が混ざるので止める

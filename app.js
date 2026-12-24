@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261225022847';
+const APP_VERSION = '20261225023139';
 // iPhone のホーム画面アプリは古い版を覚えていることがあるので、開いたときに新しい版があれば読み直す
 (async () => {
   try {

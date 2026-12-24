@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261224160850';
+const APP_VERSION = '20261224161903';
 // iPhone のホーム画面アプリは古い版を覚えていることがあるので、開いたときに新しい版があれば読み直す
 (async () => {
   try {
@@ -340,7 +340,7 @@ const FACE_IMG = {}, FACE_BAD = {};
 if (typeof Image === 'function') ROSTER.forEach(r => { const im = FACE_IMG[r.id] = new Image(); im.onerror = () => { FACE_BAD[r.id] = true; }; im.src = faceSrc(r.id); });
 // ネオンと、黒と金の台の画像も先に読み込む（台が変わる瞬間に、絵が遅れて出るのを防ぐ。style.css の ?v= とそろえる）（12/24）
 const TABLE_IMG = typeof Image === 'function' ? ['neon_top.jpg', 'neon_mid.jpg', 'neon_bottom.jpg', 'gold_top.jpg', 'gold_mid.jpg', 'gold_bottom.jpg', 'gold_emblem.jpg'].map(n => { const im = new Image(); im.src = `table/${n}?v=1`; return im; }) : [];
-const DUEL_IMG = typeof Image === 'function' ? ['duel_sword.webp', 'duel_spark.jpg'].map(n => { const im = new Image(); im.src = `fx/${n}?v=1`; return im; }) : [];   // 一騎打ちの演出の絵
+const DUEL_IMG = typeof Image === 'function' ? ['duel_sword.webp', 'duel_spark.jpg', 'city.jpg', 'city_off.jpg'].map(n => { const im = new Image(); im.src = `fx/${n}?v=1`; return im; }) : [];   // 一騎打ちと賞金圏の演出の絵
 const WIN_IMG = typeof Image === 'function' ? new Image() : {}; WIN_IMG.src = 'fx/win.jpg?v=1';   // 優勝の場面の絵（元は fx/win_original.png）
 function faceSVG(id) { const r = ROSTER.find(x => x.id === id); return r ? illustSVG({ id, ...r.look }, 100) : ''; }
 function faceErr(img, id) { FACE_BAD[id] = true; if (img.parentNode) img.outerHTML = faceSVG(id); }
@@ -2376,16 +2376,19 @@ function updateStage() {
   stageTimers.forEach(clearTimeout); stageTimers = [];
   const fx = $('stageFx');
   if (prev == null || st < prev || REDUCED) { setStageClass(st); fx.classList.remove('run'); return; }
-  // 一騎打ち（12/24）：画面いっぱいに、2本の剣が左右から飛び込んでぶつかり、火花が散る。終わるまで次の人の行動を待つ
-  const duel = st === 2, T1 = duel ? 1500 : 800, T2 = duel ? 2800 : 2100;
-  fx.innerHTML = duel ? '<div class="dlIn"><div class="dlSpark"></div><i class="dlSword l"></i><i class="dlSword r"></i><div class="dlHit"></div><div class="dlTxt"><b>一騎打ち</b><small>残り2人</small></div></div>' : '<b>賞金圏</b><small>残り3人</small>';
-  fx.classList.toggle('duel', duel); if (duel) G.stageHold = 2500;
+  // 画面いっぱいの演出（12/24）。終わるまで次の人の行動を待つ
+  // 一騎打ち：2本の剣が左右から飛び込んでぶつかり、火花が散る／賞金圏：夜の街のネオンが手前から奥へ灯っていく
+  const duel = st === 2;
+  fx.innerHTML = duel ? '<div class="dlIn"><div class="dlSpark"></div><i class="dlSword l"></i><i class="dlSword r"></i><div class="dlHit"></div><div class="dlTxt"><b>一騎打ち</b><small>残り2人</small></div></div>'
+    : '<div class="ctPic"><div class="off"></div><div class="on l"></div><div class="on r"></div><div class="end"></div></div><div class="ctTxt"><b>賞金圏</b><small>残り3人</small></div>';
+  fx.classList.toggle('duel', duel); fx.classList.toggle('city', !duel); G.stageHold = 2500;
   fx.classList.remove('run'); void fx.offsetWidth; fx.classList.add('run');
   const felt = document.querySelector('#table .felt');
-  stageTimers.push(setTimeout(() => { setStageClass(st); felt.classList.remove('lightup'); if (!duel) { void felt.offsetWidth; felt.classList.add('lightup'); } }, T1));
-  if (duel) stageTimers.push(setTimeout(() => { felt.classList.add('lightup'); }, 2250));   // 幕が上がるのに合わせて台が浮かび上がる
-  stageTimers.push(setTimeout(() => { fx.classList.remove('run'); fx.innerHTML = ''; }, T2));
-  stageTimers.push(setTimeout(() => { felt.classList.remove('lightup'); }, duel ? 3600 : 2100));
+  felt.classList.remove('lightup');
+  stageTimers.push(setTimeout(() => setStageClass(st), 1500));                                       // 隠れている間に台を入れ替える
+  stageTimers.push(setTimeout(() => felt.classList.add('lightup'), 2250));                           // 幕が上がるのに合わせて台が浮かび上がる
+  stageTimers.push(setTimeout(() => { fx.classList.remove('run'); fx.innerHTML = ''; }, 2800));
+  stageTimers.push(setTimeout(() => felt.classList.remove('lightup'), 3600));
 }
 
 function render() {

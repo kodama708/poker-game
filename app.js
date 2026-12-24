@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261221171803';
+const APP_VERSION = '20261224153237';
 // iPhone のホーム画面アプリは古い版を覚えていることがあるので、開いたときに新しい版があれば読み直す
 (async () => {
   try {
@@ -331,8 +331,19 @@ function setRegular(p, r) {
   p.prm = { part: j(r.prm.part), agg: j(r.prm.agg), bluff: j(r.prm.bluff), stick: j(r.prm.stick), size: j(r.prm.size) };
   if (r.prm.g) p.prm = { ...(G.mode === 'real' && r.prmTour ? r.prmTour : r.prm) };   // 仙人は育てた数字のまま（揺らさない）。トーナメントではトーナメント用に育てた数字（12/18）
 }
-const FACE_CACHE = {};
-function faceOf(who) { const r = ROSTER.find(x => x.id === who); if (!r) return ''; return FACE_CACHE[who] || (FACE_CACHE[who] = illustSVG({ id: who, ...r.look }, 100)); }
+// 常連の顔（12/24）：Gemini で描いた似顔絵。元の画像は faces/、表示用に縮めたものは faces/small/（400px の JPEG）
+// 読めなかったときは、前の SVG の顔（faces.js の illustSVG）を代わりに出す
+const FACE_VER = '1';   // 絵を差し替えたら上げる（iPhone に新しい絵を読ませるため）
+const faceSrc = (id) => `faces/small/${id}.jpg?v=${FACE_VER}`;
+const FACE_IMG = {}, FACE_BAD = {};
+// 先に読み込んで持っておく。卓は何度も描き直すので、そのたびに顔がちらつくのを防ぐ
+if (typeof Image === 'function') ROSTER.forEach(r => { const im = FACE_IMG[r.id] = new Image(); im.onerror = () => { FACE_BAD[r.id] = true; }; im.src = faceSrc(r.id); });
+function faceSVG(id) { const r = ROSTER.find(x => x.id === id); return r ? illustSVG({ id, ...r.look }, 100) : ''; }
+function faceErr(img, id) { FACE_BAD[id] = true; if (img.parentNode) img.outerHTML = faceSVG(id); }
+function faceOf(who) {
+  if (!ROSTER.some(x => x.id === who)) return '';
+  return FACE_BAD[who] ? faceSVG(who) : `<img class="faceP" src="${faceSrc(who)}" alt="" decoding="sync" draggable="false" onerror="faceErr(this,'${who}')">`;
+}
 function assignType(p) {
   const t = TYPES[rndInt(0, TYPES.length - 1)];
   p.type = t.name;
@@ -1096,7 +1107,7 @@ function showProfile(who) {
   const b = getBook()[who] || { hands: 0 };
   const pcs = (a, n) => n ? Math.round(a / n * 100) + '%' : '—';
   const nick = b.nick ? `<p class="profNick">「${b.nick}${r.name}」</p>` : `<p class="profNick dim">二つ名：あと ${Math.max(0, NICK_AT - b.hands)} ハンドで分かります</p>`;
-  $('profBody').innerHTML = `<div class="profFace">${illustSVG({ id: who + 'p', ...r.look }, 120)}</div><h3>${r.name}</h3>${nick}
+  $('profBody').innerHTML = `<div class="profFace">${faceOf(who)}</div><h3>${r.name}</h3>${nick}
     ${G.showType ? `<p class="profType">型：${r.type === '仙人' ? '？' : r.type}</p>` : ''}
     <div class="profGrid">
       <div><small>同じ卓で</small><b>${b.hands}</b><small>ハンド</small></div>

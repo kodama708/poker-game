@@ -4,7 +4,7 @@ if (process.argv[2] === 'w') {
   const { engine } = require('./lib'), c = engine(process.argv[3], require('./reader')), like = require('./like.json'), base = c.ROSTER.find(r => r.id === 'kimura').prmTour, TR = require('./true.json');
   c.RD_TRUE = TR;
   process.on('message', ({ a, mode, table, from, n, o }) => { const place = [0, 0, 0, 0, 0, 0, 0]; let bad = 0, ps = [];
-    c.RD_MODE = mode; const prm = { ...base, g: { ...base.g, ...(o || {}), read: a } };
+    c.RD_MODE = mode; const { P: pp, ...og } = o || {}, prm = { ...base, ...(pp || {}), g: { ...base.g, ...og, read: a } };   // o.P はプリフロップなどの性格の数字、ほかは仙人の数字
     for (let t = 0; t < n; t++) { c.seed(from + t); c.q.length = 0; c.startGame('real', 0); c.G.players[0].prm = prm; c.G.players[0].type = '仙人';
       const T5 = { caller: ['tanaka', 'ono', 'inoue', 'tanaka', 'ono'], nit: ['sato', 'ishii', 'yoshida', 'ogawa', 'sato'], lag: ['kuroki', 'saito', 'mori', 'fujita', 'kuroki'] }[table];
       if (T5) T5.forEach((id, i) => c.setRegular(c.G.players[i + 1], c.ROSTER.find(r => r.id === id)));

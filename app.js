@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261225023139';
+const APP_VERSION = '20261225023549';
 // iPhone のホーム画面アプリは古い版を覚えていることがあるので、開いたときに新しい版があれば読み直す
 (async () => {
   try {
@@ -208,6 +208,10 @@ function eval7(cards) {
   if (pairs.length) return { v: score(1, [pairs[0], ...singles.slice(0, 3)]), cat: 1 };
   return { v: score(0, singles.slice(0, 5)), cat: 0 };
 }
+
+// 画面に出す役の名前。A まで続くストレートフラッシュは「ロイヤルフラッシュ」（強さの計算と記録の名前は今までどおりストレートフラッシュ）
+const isRoyal = (res) => res.cat === 8 && res.v === score(8, [14]);
+const handNameOf = (res) => isRoyal(res) ? 'ロイヤルフラッシュ' : HAND_NAMES[res.cat];
 
 // 7枚の中から、役に使う5枚を探す（勝ち役のカードを光らせるため）
 // ショーダウンで、選んだ人の役に使った5枚を光らせる
@@ -597,7 +601,7 @@ function finishByFoldNow() {
 function showdown() {
   G.street = 4;
   const live = inHand();
-  live.forEach(p => { p.showCards = true; p.res = eval7(p.cards.concat(G.board)); p.last = HAND_NAMES[p.res.cat]; });
+  live.forEach(p => { p.showCards = true; p.res = eval7(p.cards.concat(G.board)); p.last = handNameOf(p.res); });
   G.equity = null;
   // サイドポットを含めて配る
   const levels = [...new Set(G.players.filter(p => p.total > 0).map(p => p.total))].sort((a, b) => a - b);
@@ -624,7 +628,7 @@ function showdown() {
   live.forEach(p => { p.sdr = p.res.v !== top ? 'lose' : tops.length > 1 ? 'tie' : 'win'; });
   const ws = G.players.filter(p => p.win > 0).sort((a, b) => b.res.v - a.res.v);
   setSdFocus(ws[0].id);   // 最初は勝った人の役の5枚を光らせる。対決表の行を押すと切り替わる（12/17）
-  const txt = ws.map(w => `${w.human ? 'あなた' : w.name}（${HAND_NAMES[w.res.cat]}）${w.sdr === 'lose' ? '別のポット' : ''}+${fmtC(w.win)}`).join('、');
+  const txt = ws.map(w => `${w.human ? 'あなた' : w.name}（${handNameOf(w.res)}）${w.sdr === 'lose' ? '別のポット' : ''}+${fmtC(w.win)}`).join('、');
   endHand('ショーダウン：' + txt);
 }
 
@@ -2430,23 +2434,40 @@ function nowHand(cards) {
   let best = cards, bv = -1;
   const pick = (i, a) => { if (a.length === k) { const v = eval7(a).v; if (v > bv) { bv = v; best = a; } return; } for (let j = i; j < n; j++) pick(j + 1, a.concat(cards[j])); };
   pick(0, []);
-  const cat = eval7(best).cat, same = (c) => best.filter(o => o.r === c.r).length;
+  const res = eval7(best), cat = res.cat, same = (c) => best.filter(o => o.r === c.r).length;
   const use = cat === 0 ? [] : [1, 2, 3, 7].includes(cat) ? best.filter(c => same(c) >= 2) : best;
-  return { cat, use: new Set(use.map(ck)) };
+  return { cat, lv: isRoyal(res) ? 9 : cat, name: handNameOf(res), use: new Set(use.map(ck)) };
 }
 // 表示のオン・オフ（ホームのメニュー）。選んでいなければ、彼女（b）はオン、自分（a）はオフから始める（12/25）
 const LS_HANDHELP = 'pokerHandHelp';
 const handHelpOn = () => { const v = lsGet(LS_HANDHELP); return v ? v === '1' : lsGet(LS_WHO) === 'b'; };
 function updateHandHelpBtn() { const b = $('btnHandHelp'), on = handHelpOn(); b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }
 let hbKey = null;
-function showHandBadge(nh) {   // 左下の「今の役」。役が変わったときだけ描き直して光らせる（render は何度も走るため）
-  const el = $('handBadge'), key = nh ? G.handNo + ':' + nh.cat : '';
+const HB_Q = '<i class="q">?</i>';
+function showHandBadge(nh) {   // 左下の「今の役」。役が変わったときだけ描き直して光らせる（render は何度も走るため）。押すと強さの一覧
+  const el = $('handBadge'), key = nh ? G.handNo + ':' + nh.lv : 'pill';
+  G.nowCat = nh ? nh.lv : null;
   if (key === hbKey) return;
   hbKey = key;
-  if (!nh) { el.className = 'hidden'; return; }
-  const name = nh.cat ? HAND_NAMES[nh.cat] : 'まだ役なし';
-  el.innerHTML = `<b>${name}</b><span class="gems">${[1, 2, 3, 4, 5, 6, 7, 8].map(n => `<i class="${n <= nh.cat ? 'on' : ''}${n === nh.cat ? ' top' : ''}"></i>`).join('')}</span>`;
+  if (!nh) { el.className = 'pill2'; el.innerHTML = `役の強さ${HB_Q}`; return; }
+  const name = nh.cat ? nh.name : 'まだ役なし';
+  el.innerHTML = `<b>${name}</b><span class="gems">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<i class="${n <= nh.lv ? 'on' : ''}${n === nh.lv ? ' top' : ''}"></i>`).join('')}${HB_Q}</span>`;
   el.className = nh.cat ? 'up' + (name.length > 6 ? ' l' : name.length > 5 ? ' m' : '') : 'none';
+}
+// 役とカードの強さの一覧。[役の番号, 例の5枚, 役になっている枚数, 一言]
+const RK_ROWS = [
+  [9, 'As Ks Qs Js Ts', 5, '同じマークの A K Q J 10'],
+  [8, '9h 8h 7h 6h 5h', 5, '同じマークで数字が続く'], [7, 'Qs Qh Qd Qc 5s', 4, '同じ数字が4枚'], [6, 'Ks Kh Kd 8c 8h', 5, '3枚＋2枚'],
+  [5, 'As Js 8s 6s 3s', 5, '5枚とも同じマーク'], [4, '9c 8h 7s 6d 5c', 5, '数字が5つ続く'], [3, '7s 7h 7d Kc 4s', 3, '同じ数字が3枚'],
+  [2, 'Js Jd 5h 5c As', 4, 'ペアが2組'], [1, 'Th Tc As 6d 3h', 2, '同じ数字が2枚'], [0, 'As Jd 9c 6h 2s', 1, '役なし。一番大きい札で勝負']];
+function openRanks() {
+  const card = (t, on) => { const q = SUIT_OF[t[1]]; return `<i class="${q === 1 || q === 2 ? 'r' : ''} ${on ? '' : 'off'}">${t[0] === 'T' ? '10' : t[0]}<u>${SUITS[q]}</u></i>`; };
+  const cur = G.nowCat;
+  $('rkBody').innerHTML = `<h3>役の強さ</h3><div class="rkList">` + RK_ROWS.map(([c, ex, n, note]) =>
+    `<div class="rkRow ${c === cur ? 'cur' : ''}"><div class="rkName"><b>${c === 9 ? 'ロイヤルフラッシュ' : HAND_NAMES[c]}</b><small>${c === cur ? '<em>今ここ</em>' : ''}${note}</small></div><div class="rkEx">${ex.split(' ').map((t, k) => card(t, k < n)).join('')}</div></div>`).join('') +
+    `</div><h3>カードの強さ</h3><div class="rkNums">${'A K Q J 10 9 8 7 6 5 4 3 2'.split(' ').map((r, k) => `<i style="--k:${k}">${r}</i>`).join('')}</div>
+    <p>左ほど強い。マーク（♠♥♦♣）に強弱はなし<br>A は「5・4・3・2・A」のストレートでは 1 として使える<br>同じ役なら、役の数字 → 残りの札の順に大きいほうが勝ち</p>`;
+  $('rkBox').classList.remove('hidden');
 }
 
 function render() {
@@ -2544,12 +2565,12 @@ function render() {
     const rows = live.map(p => `<div class="sdrow ${p.sdr === 'lose' ? 'lost' : 'won'} ${p.id === G.sdFocus ? 'focus' : ''}" data-sd="${p.id}">` +
       `<span class="sdwho">${p.human ? 'あなた' : p.name}</span>` +
       `<span class="sdcards">${p.cards.map(c => cardHTML(c)).join('')}</span>` +
-      `<span class="sdres"><b>${HAND_NAMES[p.res.cat]}</b><small>${sdNote(p)}</small></span><span class="sdw">${SDW[p.sdr]}</span></div>`).join('');
+      `<span class="sdres"><b>${handNameOf(p.res)}</b><small>${sdNote(p)}</small></span><span class="sdw">${SDW[p.sdr]}</span></div>`).join('');
     const nShown = live.filter(p => !p.human).length;
     html += `<div class="sdBox a-fade ${live.length > 2 ? 'many' : ''}" style="${anim(`sd${hn}`, 150 + nShown * 120, 200) || 'animation:none'}">${rows}<div class="sdhint">行を押すと、その人の役の5枚が光ります</div></div>`;
   } else if (winners.length) {
     const rows = winners.map(w => `<div class="wrow"><b>${w.human ? 'あなた' : w.name} の勝ち</b>` +
-      `<span>${w.res && G.street === 4 ? HAND_NAMES[w.res.cat] + '　' : ''}＋${fmtC(w.win)}</span></div>`).join('');
+      `<span>${w.res && G.street === 4 ? handNameOf(w.res) + '　' : ''}＋${fmtC(w.win)}</span></div>`).join('');
     html += `<div class="potBox result">${chipStack(winners.reduce((a, w) => a + w.win, 0), true)}<div>${rows}</div></div>`;
   } else {
     html += `<div class="potBox">${cp > 0 ? chipStack(cp, true) : ''}<div><small>ポット</small><b>${fmtC(cp)}</b></div></div>`;
@@ -2667,6 +2688,9 @@ $('seats').addEventListener('click', (e) => {
 $('endAgain').onclick = () => { $('endBox').classList.add('hidden'); showTables(); };
 $('endBack').onclick = () => { $('endBox').classList.add('hidden'); $('btnBack').click(); };
 $('score').addEventListener('click', () => { if ($('score').innerHTML) $('score').classList.toggle('open'); });
+$('handBadge').onclick = openRanks;
+$('rkClose').onclick = () => $('rkBox').classList.add('hidden');
+$('rkBox').addEventListener('click', (e) => { if (e.target.id === 'rkBox') $('rkBox').classList.add('hidden'); });
 $('profClose').onclick = () => $('profBox').classList.add('hidden');
 $('profBox').addEventListener('click', (e) => { if (e.target.id === 'profBox') $('profBox').classList.add('hidden'); });
 $('bNext').onclick = () => { $('afterBtns').classList.add('hidden'); $('mainBtns').classList.remove('hidden'); startHand(false); };

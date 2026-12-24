@@ -1084,7 +1084,7 @@ body.shortView{padding-bottom:4px}
 .mgArt.lobby .aFace.f0{right:86px}.mgArt.lobby .aFace.f1{right:146px}.mgArt.lobby .aFace.f2{right:42px}
 .vpGo.act{flex:0 0 64px}
 
-/* 今の役（12/25）：左下。明朝の金の文字と、糸に通したひし形8つ（役の強さ。ワンペア＝1つ … ストレートフラッシュ＝8つ） */
+/* 今の役（12/25）：左下。明朝の金の文字と、糸に通したひし形9つ（役の強さ。ワンペア＝1つ … ロイヤルフラッシュ＝9つ） */
 #handBadge{position:absolute;left:14px;bottom:38px;z-index:14;width:166px;pointer-events:none}
 #handBadge.hidden{display:none}
 #handBadge b{display:block;white-space:nowrap;font:700 27px/1.25 "Hiragino Mincho ProN","Noto Serif CJK JP","Noto Serif JP",serif;letter-spacing:.06em;
@@ -1112,6 +1112,31 @@ body.shortView{padding-bottom:4px}
 .sw{flex:0 0 46px;height:28px;border-radius:14px;background:#2a221b;border:1px solid rgba(216,178,90,.35);position:relative;transition:background .2s}
 .sw::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#8d8471;transition:transform .2s,background .2s}
 .swRow.on .sw{background:linear-gradient(#d8b25a,#a27a2e)} .swRow.on .sw::after{transform:translateX(18px);background:#fff8e2}
+/* 役とカードの強さ */
+#handBadge{padding:0;background:none;border:0;text-align:left;pointer-events:auto;-webkit-tap-highlight-color:transparent}
+#handBadge .gems i.q,#handBadge.pill2 .q{display:inline-flex;align-items:center;justify-content:center;width:17px;height:17px;border-radius:50%;border:1px solid rgba(243,220,154,.6);background:#17110c;color:var(--gold2);font:600 11px/1 Georgia,serif;transform:none}
+#handBadge .gems{width:168px} #handBadge{width:172px}
+#handBadge.pill2{width:auto;display:flex;align-items:center;gap:7px;height:34px;padding:0 10px 0 13px;border-radius:17px;border:1px solid rgba(216,178,90,.35);color:#cbbd95;font-size:13px;letter-spacing:.06em}
+#handBadge:active{opacity:.6}
+#rkBox{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top) + 8px) 0 8px;background:rgba(5,4,3,.72);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+#rkBox.hidden{display:none}
+.rkCard{width:min(94vw,366px);max-height:100%;overflow-y:auto;padding:14px 14px 12px;border-radius:18px;background:linear-gradient(#21180f,#120d09);border:1px solid #8a6a2a;box-shadow:0 12px 40px rgba(0,0,0,.7);animation:aPop .22s ease-out both}
+.rkCard h3{display:flex;align-items:center;gap:10px;margin:0 0 6px;font:700 18px/1.2 "Hiragino Mincho ProN","Noto Serif CJK JP",serif;letter-spacing:.1em;color:var(--gold2)}
+.rkCard h3::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,rgba(216,178,90,.6),transparent)}
+.rkList{margin-bottom:14px}
+.rkRow{display:flex;align-items:center;justify-content:space-between;height:45px;padding:0 6px;border-bottom:1px solid rgba(216,178,90,.12);border-radius:0}
+.rkRow:last-child{border-bottom:0}
+.rkRow.cur{background:linear-gradient(90deg,rgba(216,178,90,.28),rgba(216,178,90,.08));border-radius:10px;border-color:transparent;box-shadow:inset 0 0 0 1px rgba(243,220,154,.55)}
+.rkName b{display:block;font-size:14px;color:var(--text);white-space:nowrap} .rkName small{display:block;font-size:11px;color:var(--muted);white-space:nowrap}
+.rkName em{font-style:normal;font-weight:700;color:var(--gold2);margin-right:5px}
+.rkEx{display:flex;gap:3px}
+.rkEx i{display:flex;flex-direction:column;align-items:center;justify-content:center;width:25px;height:35px;border-radius:4px;background:linear-gradient(#fffdf6,#efe7d2);color:#1c1a17;font:700 14px/1 Georgia,serif;box-shadow:0 0 0 1.5px #e6bd55}
+.rkEx i u{text-decoration:none;font-size:11px;margin-top:2px} .rkEx i.r{color:#c9362f} .rkEx i.off{opacity:.32;box-shadow:none}
+.rkNums{display:flex;gap:3px}
+.rkNums i{flex:1;height:30px;display:flex;align-items:center;justify-content:center;border-radius:4px;font:700 14px/1 Georgia,serif;color:#17110c;background:color-mix(in srgb,#f3dc9a calc(100% - var(--k)*6.2%),#3a2f22)}
+.rkNums i:nth-child(n+9){color:#efe3c2}
+.rkCard p{margin:8px 0 12px;font-size:12px;line-height:1.6;color:#cfc7b2}
+.rkCard .act{width:100%}
 /* 予約ボタンが出ている間は、ボタンに触れないように小さくする */
 #bottom:has(#bReserve:not(.hidden)) #handBadge:not(.pill2),#bottom:has(#bReserve:not(.hidden)) #handBadge .gems{width:128px}
 #bottom:has(#bReserve:not(.hidden)) #handBadge b{font-size:21px;letter-spacing:0;line-height:34px}

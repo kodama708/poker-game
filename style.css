@@ -1142,3 +1142,9 @@ body.shortView{padding-bottom:4px}
 #bottom:has(#bReserve:not(.hidden)) #handBadge b{font-size:21px;letter-spacing:0;line-height:34px}
 #bottom:has(#bReserve:not(.hidden)) #handBadge.l b{font-size:13px;letter-spacing:-.02em;padding-right:4px}
 #bottom:has(#bReserve:not(.hidden)) #handBadge.none b{font-size:16px}
+/* トーナメントの続き（12/25）：「続きから」の右に「あきらめる」 */
+.playWrap{position:relative}
+.playWrap .playBig{width:100%}
+.giveUp{position:absolute;right:16px;top:50%;transform:translateY(-50%);min-height:44px;padding:0 14px;border-radius:22px;font-size:13px;color:#e7cfa0;background:rgba(20,6,6,.55);border:1px solid rgba(216,178,90,.45)}
+.giveUp.sure{color:#fff;background:#8f1f1f}
+.playWrap:has(.giveUp:not(.hidden)) .playSuit{display:none}

@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261225094511';
+const APP_VERSION = '20261225095517';
 // iPhone のホーム画面アプリは古い版を覚えていることがあるので、開いたときに新しい版があれば読み直す
 (async () => {
   try {
@@ -450,7 +450,65 @@ function startHand(first) {
   hideControls();                                   // 自分の番が来るまでボタンは押せない
   render();
   const hold = G.stageHold || 0; G.stageHold = 0;   // 台が変わる演出の間は待つ
+  saveTour();   // 配った時点で控える（閉じて配り直すことができないように）
   later(loop, 300 + hold);
+}
+
+// ---------- トーナメントの続き（12/25）：閉じても、次に開いたとき同じ所から遊べる ----------
+// 卓が落ち着くたび（配り終わり・だれかの行動のあと・次のカード・決着）に、卓の状態を丸ごとこの端末に控える。山札も入れるので、このあと出るカードも変わらない
+// 理由：ハンドの最初から配り直す形だと、負けそうなときに閉じてやり直せてしまい、段級位の意味が薄れるため
+const LS_TOUR = 'pokerTour';
+const TOUR_KEYS = ['showType', 'handNo', 'players', 'button', 'deck', 'board', 'street', 'currentBet', 'minRaise', 'toAct', 'potOpened', 'humanActedPre', 'preActs',
+  'handOver', 'level', 'table', 'tableFree', 'tourId', 'maxStack', 'reads', 'equity', 'sdFocus', 'overText'];
+const bareHist = (h) => { const c = Object.assign({}, h); delete c.evalRunning; return c; };   // 採点の計算は続きからできないので、「計算中」の数は控えない
+function saveTour() {
+  if (G.mode !== 'real' || G.tourOver || !G.hist || typeof localStorage === 'undefined') return;
+  const o = { v: 1, hist: bareHist(G.hist) }; for (const k of TOUR_KEYS) o[k] = G[k];
+  // 終わったハンドは、終了画面の振り返りに使う分だけ
+  o.hists = G.tourHists.filter(h => h !== G.hist).map(h => ({ id: h.id, handNo: h.handNo, hero: { cards: h.hero.cards }, grades: h.grades }));
+  lsSet(LS_TOUR, JSON.stringify(o));
+}
+function loadTour() {
+  try { const o = JSON.parse(lsGet(LS_TOUR)); return o && o.v === 1 && o.players.length === NSEAT && o.hist && TABLES[o.table] ? o : null; } catch (e) { return null; }
+}
+// 控えたあとで採点が終わったら、控えのほうにも入れる
+function gradeToTour(h) {
+  const o = loadTour(); if (!o) return;
+  const x = o.hist.id === h.id ? o.hist : o.hists.find(y => y.id === h.id); if (!x) return;
+  x.grades = h.grades; lsSet(LS_TOUR, JSON.stringify(o));
+}
+function resumeTour() {
+  const o = loadTour(); if (!o) return showTables();
+  // アプリを閉じずにモード選択へ戻っていただけなら、採点の計算がまだ動いているので、画面の中の記録をそのまま使う
+  const past = G.tourId === o.tourId && G.tourHists || [], live = (h) => past.find(x => x.id === h.id) || h;
+  G.token++; G.mode = 'real';
+  for (const k of TOUR_KEYS) G[k] = o[k];
+  G.hist = G.curHist = live(o.hist); G.tourHists = o.hists.map(live).concat([G.hist]);
+  G.tourOver = false; G.rankRes = null; G.reserve = null; G.winCards = null; G.runSlow = null; G.stageHold = 0; G.champFx = false;
+  [SB, BB] = LEVELS[G.level - 1];
+  document.body.classList.add('mode-real'); $('table').classList.remove('champing');
+  ANIM = {}; shownStage = null;
+  $('endBox').classList.add('hidden'); $('start').classList.add('hidden'); $('game').classList.remove('hidden');
+  updateTypeBtn(); updateModeLabel(); setScore('', ''); $('msg').textContent = '';
+  if (G.handOver) {
+    if (G.street === 4 && G.sdFocus != null) setSdFocus(G.sdFocus);
+    render(); return showAfterHand();
+  }
+  $('afterBtns').classList.add('hidden'); $('bRebuy').classList.add('hidden'); hideControls();
+  if (G.equity) applyEquity(exactEquity(inHand()));   // オールインの途中：今の場のカードで勝率を出し直す
+  G.eqSwap = null; render(); later(loop, 700);
+}
+// ホームの「実戦」：続きがあれば「続きから」に変える
+function updateResume() {
+  const o = loadTour(); clearTimeout(updateResume.t);
+  $('realT').textContent = o ? '続きから' : '実戦';
+  $('realS').textContent = o ? `${TABLES[o.table].name}　Lv${o.level}　残り${o.players.filter(p => !p.out).length}人` : 'トーナメント';
+  $('btnGiveUp').classList.toggle('hidden', !o); $('btnGiveUp').textContent = 'あきらめる'; $('btnGiveUp').classList.remove('sure');
+}
+function giveUp() {   // 押し間違えないように、2回押したらやめる。参加費は戻らず、段級位は動かない
+  const b = $('btnGiveUp');
+  if (!b.classList.contains('sure')) { b.classList.add('sure'); b.textContent = '本当にやめる'; updateResume.t = setTimeout(updateResume, 4000); return; }
+  lsDel(LS_TOUR); updateResume();
 }
 
 function cardStr(c) { return RANKS[c.r - 2] + 'shdc'[c.s]; }
@@ -473,6 +531,7 @@ function later(fn, ms) { const t = G.token; setTimeout(() => { if (t === G.token
 
 function loop() {
   if (G.handOver) return;
+  saveTour();
   if (inHand().length === 1) return finishByFold();
   const actors = G.players.filter(canAct);
   // 動ける人が1人以下で、その人が額をそろえていれば、残りのカードを開くだけ
@@ -584,7 +643,7 @@ function nextStreetNow() {
     if (G.equity && !REDUCED) { G.runSlow = G.street; later(() => { applyEquity(eq); render(); }, G.street === 1 ? 500 : 1150); }
     else applyEquity(eq);
   }
-  render();
+  render(); saveTour();
   later(loop, runout ? (G.street >= 2 && !REDUCED ? 2300 : 1700) : 350);
 }
 
@@ -636,15 +695,18 @@ function endHand(text) {
   G.handOver = true;
   if (G.mode === 'real') tourAfterHand();
   recordHand();
-  render();
+  G.overText = text; if (G.tourOver) lsDel(LS_TOUR); else saveTour();
+  render(); showAfterHand();
+  if (G.tourOver && G.tourOver.place === 1 && !REDUCED) champFx();   // 優勝：紙吹雪・「優勝」・王冠のあと終了画面へ（12/21）
+  else if (G.tourOver) later(showTourEnd, 1500);   // ポットが動くのを見せてから終了画面へ
+}
+function showAfterHand() {
   hideControls();
-  $('msg').textContent = text;
+  $('msg').textContent = G.overText;
   $('mainBtns').classList.add('hidden');
   $('afterBtns').classList.remove('hidden');
   $('bRebuy').classList.add('hidden');
   $('bNext').disabled = !!G.tourOver;
-  if (G.tourOver && G.tourOver.place === 1 && !REDUCED) champFx();   // 優勝：紙吹雪・「優勝」・王冠のあと終了画面へ（12/21）
-  else if (G.tourOver) later(showTourEnd, 1500);   // ポットが動くのを見せてから終了画面へ
 }
 
 // ---- 優勝の演出（12/21）：チップが全部流れ込む → 金色の紙吹雪 → 大きく「優勝」、あなたの席に金の王冠 → 終了画面（3〜4秒、タップで飛ばせる）----
@@ -1082,7 +1144,9 @@ async function rebuildBook() {
     lsSet(LS_BOOK, JSON.stringify(book)); lsSet(LS_NICKSEEN, JSON.stringify(seen));
     updateAch(hands, true);
     let got = {}; try { got = JSON.parse(lsGet(LS_ACH) || '{}'); } catch (e) { }
-    setCoins(coinsFrom(hands, got));
+    // 続きのあるトーナメントで、参加費の入った記録（最初のハンド）がまだなければ、ここで引いておく
+    const o = loadTour(), fee = o && !o.tableFree && !hands.some(h => h.tour && h.tour.id === o.tourId) ? TABLES[o.table].fee : 0;
+    setCoins(coinsFrom(hands, got) - fee);
     lsSet('pokerRankMax', String(rankMaxFrom(hands)));
   } catch (e) { }
 }
@@ -2323,6 +2387,7 @@ function gradeBySim(kind, to) {
     }
     h.evalRunning--;
     if (!h.evalRunning && h.result) queueHist(h);
+    if (h.mode === 'real') gradeToTour(h);
   });
 }
 
@@ -2666,7 +2731,7 @@ $('handsBody').addEventListener('click', (e) => {
 $('handBody').addEventListener('click', (e) => { const t = e.target.closest('[data-hvn]'); if (t && !t.disabled) openHand(HV.idx + (+t.dataset.hvn)); });
 $('btnStatsBack').onclick = () => { $('stats').classList.add('hidden'); $('start').classList.remove('hidden'); };
 document.querySelectorAll('[data-sf]').forEach(b => b.onclick = () => { G.statsFilter = b.dataset.sf; renderStats(); });
-document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => b.dataset.mode === 'real' ? showTables() : showPicker());
+document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => b.dataset.mode === 'real' ? resumeTour() : showPicker());
 $('pickSeats').addEventListener('click', (e) => { const b = e.target.closest('[data-slot]'); if (!b) return; const i = +b.dataset.slot; PK.slot = PK.slot === i ? null : i; renderPicker(); });
 $('pickList').addEventListener('click', (e) => { const b = e.target.closest('[data-pick]'); if (!b || b.disabled || PK.slot === null) return; PK.picks[PK.slot] = b.dataset.pick || null; PK.slot = null; renderPicker(); });
 $('pickRand').onclick = () => { PK.picks = [null, null, null, null, null]; PK.slot = null; renderPicker(); };
@@ -2677,7 +2742,8 @@ $('tableList').addEventListener('click', (e) => { const b = e.target.closest('[d
 $('tableClose').onclick = () => $('tableBox').classList.add('hidden');
 updateCoinBox();
 updateRankBox();
-$('btnBack').onclick = () => { updateRankBox(); G.token++; G.handOver = true; $('game').classList.add('hidden'); $('start').classList.remove('hidden'); sendPending(); };
+updateResume(); $('btnGiveUp').onclick = giveUp;
+$('btnBack').onclick = () => { updateRankBox(); updateResume(); G.token++; G.handOver = true; $('game').classList.add('hidden'); $('start').classList.remove('hidden'); sendPending(); };
 function updateTypeBtn() { $('btnType').textContent = G.showType ? '型を隠す' : '型を見る'; $('btnType').classList.toggle('on', G.showType); }
 $('btnType').onclick = () => { G.showType = !G.showType; updateTypeBtn(); render(); };
 $('bReserve').onclick = () => { G.reserve = G.reserve ? null : 'checkfold'; updateReserveBtn(); };

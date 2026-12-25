@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261225023549';
+const APP_VERSION = '20261225094511';
 // iPhone のホーム画面アプリは古い版を覚えていることがあるので、開いたときに新しい版があれば読み直す
 (async () => {
   try {
@@ -1172,17 +1172,26 @@ function recordHand() {
   if (G.reads) try { readsAdd(G.reads, h); } catch (e) { }
   try { bookAfterHand(h); } catch (e) { }
   later(() => { try { const hs = localHands(); if (!hs.some(x => x.id === h.id)) hs.push(h); updateAch(hs, false); } catch (e) { } }, 50);
-  if (!h.evalRunning) queueHist(h);
+  // 採点の計算がまだでも、先に採点なしで控える（12/25）。計算を待つ間にアプリを閉じると、そのハンド（トーナメントの最後なら順位と賞金も）が残らなかったため
+  if (h.evalRunning) { GRADING.add(h.id); keepHist(h); } else queueHist(h);
+}
+// 採点を待っているハンドの id。採点が付くまで GitHub へは送らない。アプリを開き直すと空になるので、途中で閉じた分は採点なしのまま送られる
+const GRADING = new Set();
+// 未送信の控えに入れる。同じハンドがもうあれば差し替える
+function keepHist(h) {
+  const copy = Object.assign({}, h); delete copy._queued; delete copy.evalRunning;
+  const a = getPending(), i = a.findIndex(x => x.id === h.id);
+  if (i < 0) a.push(copy); else a[i] = copy;
+  setPending(a); return a;
 }
 function queueHist(h) {
   if (h._queued) return; h._queued = true;
-  const copy = Object.assign({}, h); delete copy._queued; delete copy.evalRunning;
-  const a = getPending(); a.push(copy); setPending(a);
-  if (a.length >= SEND_EVERY) sendPending();
+  GRADING.delete(h.id);
+  if (keepHist(h).length >= SEND_EVERY) sendPending();
 }
 let sending = false;
 async function sendPending() {
-  const a = getPending(); const token = lsGet(LS_TOKEN);
+  const a = getPending().filter(h => !GRADING.has(h.id)); const token = lsGet(LS_TOKEN);
   if (!a.length || !token || sending) return;
   sending = true; updatePendingLabel('送信中…');
   try {

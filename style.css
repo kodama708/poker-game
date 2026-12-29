@@ -1130,6 +1130,10 @@ body.shortView{padding-bottom:4px}
 #sdFx.flip .sdC.h .in{transition:transform .4s cubic-bezier(.35,0,.2,1)}
 .sdC .sdF,.sdC .sdB{position:absolute;inset:0;display:block;min-height:0;padding:0;border:0;background:none;box-shadow:none;-webkit-backface-visibility:hidden;backface-visibility:hidden}
 .sdC .sdB{transform:rotateY(180deg)}
+/* 伏せたカードの数字とマークが、裏から透けないようにする（12/29）。iPhone（Safari）では、中の z-index つきの文字が表の面から外へ出て、「裏を向いたら隠す」が効かなかった。
+   isolation で文字を表の面の中に閉じ込める。伏せている間は、表の面そのものも消しておく（伏せる動きの途中、真横を向いた所で消す） */
+.sdC .sdF,.sdC .sdB{isolation:isolate}
+.sdC.down .sdF{visibility:hidden;transition:visibility 0s .15s}
 #sdFx .sdC .card{width:100%;height:100%;font-size:var(--n);border-radius:7px;box-shadow:0 5px 12px rgba(0,0,0,.55)}
 #sdFx.done .sdC.hit .sdF .card{box-shadow:0 0 0 3px var(--gold2),0 0 22px rgba(243,220,154,.8)}
 #sdFx.done .sdC.miss{filter:brightness(.38) saturate(.6)}

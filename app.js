@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261225095517';
+const APP_VERSION = '20261229142126';
 // iPhone のホーム画面アプリは古い版を覚えていることがあるので、開いたときに新しい版があれば読み直す
 (async () => {
   try {
@@ -404,6 +404,7 @@ function startGame(mode, tbl = 0, picks = null) {
 }
 
 function startHand(first) {
+  if (hasSdv()) sdvClose();
   if (!first) G.button = nextActive(G.button);
   G.handNo++;
   // ブラインド：練習モードは 50/100 のまま。トーナメントは 10 ハンドごとに上がる
@@ -481,6 +482,7 @@ function resumeTour() {
   const o = loadTour(); if (!o) return showTables();
   // アプリを閉じずにモード選択へ戻っていただけなら、採点の計算がまだ動いているので、画面の中の記録をそのまま使う
   const past = G.tourId === o.tourId && G.tourHists || [], live = (h) => past.find(x => x.id === h.id) || h;
+  if (hasSdv()) sdvClose();
   G.token++; G.mode = 'real';
   for (const k of TOUR_KEYS) G[k] = o[k];
   G.hist = G.curHist = live(o.hist); G.tourHists = o.hists.map(live).concat([G.hist]);
@@ -492,11 +494,11 @@ function resumeTour() {
   updateTypeBtn(); updateModeLabel(); setScore('', ''); $('msg').textContent = '';
   if (G.handOver) {
     if (G.street === 4 && G.sdFocus != null) setSdFocus(G.sdFocus);
-    render(); return showAfterHand();
+    render(); if (G.street === 4 && hasSdv()) sdvStill(); return showAfterHand();
   }
   $('afterBtns').classList.add('hidden'); $('bRebuy').classList.add('hidden'); hideControls();
   if (G.equity) applyEquity(exactEquity(inHand()));   // オールインの途中：今の場のカードで勝率を出し直す
-  G.eqSwap = null; render(); later(loop, 700);
+  G.eqSwap = null; render(); if (G.equity && hasSdv()) sdvStill(); later(loop, 700);
 }
 // ホームの「実戦」：続きがあれば「続きから」に変える
 function updateResume() {
@@ -527,7 +529,16 @@ function roundDone() {
 }
 
 // 前のゲームの予約が、新しいゲームに紛れ込まないようにする
-function later(fn, ms) { const t = G.token; setTimeout(() => { if (t === G.token) fn(); }, ms); }
+// 待っている分を覚えておき、オールインの演出を飛ばすときは flushLater() で順に今すぐ動かす（12/29）
+let WAITS = [];
+function later(fn, ms) {
+  const t = G.token, w = { at: Date.now() + ms };
+  w.run = () => { WAITS = WAITS.filter(x => x !== w); if (t === G.token) fn(); };
+  WAITS.push(w); w.id = setTimeout(w.run, hasSdv() && SDV.skip ? 0 : ms);
+}
+function flushLater() { const q = WAITS.slice().sort((a, b) => a.at - b.at); q.forEach(w => clearTimeout(w.id)); q.forEach(w => w.run()); }
+// ショーダウンの演出（showdown.js）。測定用の道具は app.js だけを読むので、無いときは演出なしで進む
+const hasSdv = () => typeof SDV !== 'undefined';
 
 function loop() {
   if (G.handOver) return;
@@ -537,8 +548,9 @@ function loop() {
   // 動ける人が1人以下で、その人が額をそろえていれば、残りのカードを開くだけ
   if (actors.length <= 1 && (actors.length === 0 || actors[0].bet >= G.currentBet)) {
     if (!G.equity && inHand().length >= 2 && G.street < 3) {
+      const ms = hasSdv() ? sdvAllIn() : 1400;   // 手札が開く瞬間に、ディーラーの視点へ切り替える（卓を描き直す前に、今の位置を測る）
       inHand().forEach(p => p.showCards = true); G.eqSwap = null; applyEquity(exactEquity(inHand())); render();
-      return later(nextStreet, 1400);
+      return later(nextStreet, ms);
     }
     return nextStreet();
   }
@@ -658,6 +670,7 @@ function finishByFoldNow() {
 }
 
 function showdown() {
+  if (hasSdv() && !SDV.on) sdvOpen();   // 卓を描き直す前に、今の位置を測っておく（オールインなら、もう切り替わっている）
   G.street = 4;
   const live = inHand();
   live.forEach(p => { p.showCards = true; p.res = eval7(p.cards.concat(G.board)); p.last = handNameOf(p.res); });
@@ -686,7 +699,7 @@ function showdown() {
   const top = Math.max(...live.map(p => p.res.v)), tops = live.filter(p => p.res.v === top);
   live.forEach(p => { p.sdr = p.res.v !== top ? 'lose' : tops.length > 1 ? 'tie' : 'win'; });
   const ws = G.players.filter(p => p.win > 0).sort((a, b) => b.res.v - a.res.v);
-  setSdFocus(ws[0].id);   // 最初は勝った人の役の5枚を光らせる。対決表の行を押すと切り替わる（12/17）
+  setSdFocus(ws[0].id);   // 勝った人の役の5枚を光らせる
   const txt = ws.map(w => `${w.human ? 'あなた' : w.name}（${handNameOf(w.res)}）${w.sdr === 'lose' ? '別のポット' : ''}+${fmtC(w.win)}`).join('、');
   endHand('ショーダウン：' + txt);
 }
@@ -696,13 +709,18 @@ function endHand(text) {
   if (G.mode === 'real') tourAfterHand();
   recordHand();
   G.overText = text; if (G.tourOver) lsDel(LS_TOUR); else saveTour();
-  render(); showAfterHand();
+  render();
+  // ショーダウンは演出を見せ終わってから、次へ進むボタンを出す（12/29）
+  if (G.street === 4 && hasSdv()) { hideControls(); sdvFinish(afterHand); } else afterHand();
+}
+function afterHand() {
+  showAfterHand();
   if (G.tourOver && G.tourOver.place === 1 && !REDUCED) champFx();   // 優勝：紙吹雪・「優勝」・王冠のあと終了画面へ（12/21）
   else if (G.tourOver) later(showTourEnd, 1500);   // ポットが動くのを見せてから終了画面へ
 }
 function showAfterHand() {
   hideControls();
-  $('msg').textContent = G.overText;
+  $('msg').textContent = G.street === 4 && hasSdv() ? '' : G.overText;   // ショーダウンの結果は、演出の大きな文字で出す
   $('mainBtns').classList.add('hidden');
   $('afterBtns').classList.remove('hidden');
   $('bRebuy').classList.add('hidden');
@@ -2631,18 +2649,7 @@ function render() {
   });
   const cp = collectedPot();
   const winners = G.handOver ? G.players.filter(p => p.win > 0) : [];
-  if (sd) {
-    // 対決表：戦った人を縦に並べる（勝った人が上）。行を押すと、その人の役の5枚が光る
-    const live = G.players.filter(p => !p.folded && p.res).sort((a, b) => (b.res.v - a.res.v) || (b.win - a.win));
-    const SDW = { win: '勝ち', tie: '引き分け', lose: '負け' };
-    const sdNote = (p) => [p.win > 0 ? (p.sdr === 'lose' ? '別ポット' : '') + '＋' + fmtC(p.win) : '', p.back && !p.win ? '戻り ' + fmtC(p.back) : ''].filter(Boolean).join('・');
-    const rows = live.map(p => `<div class="sdrow ${p.sdr === 'lose' ? 'lost' : 'won'} ${p.id === G.sdFocus ? 'focus' : ''}" data-sd="${p.id}">` +
-      `<span class="sdwho">${p.human ? 'あなた' : p.name}</span>` +
-      `<span class="sdcards">${p.cards.map(c => cardHTML(c)).join('')}</span>` +
-      `<span class="sdres"><b>${handNameOf(p.res)}</b><small>${sdNote(p)}</small></span><span class="sdw">${SDW[p.sdr]}</span></div>`).join('');
-    const nShown = live.filter(p => !p.human).length;
-    html += `<div class="sdBox a-fade ${live.length > 2 ? 'many' : ''}" style="${anim(`sd${hn}`, 150 + nShown * 120, 200) || 'animation:none'}">${rows}<div class="sdhint">行を押すと、その人の役の5枚が光ります</div></div>`;
-  } else if (winners.length) {
+  if (winners.length) {
     const rows = winners.map(w => `<div class="wrow"><b>${w.human ? 'あなた' : w.name} の勝ち</b>` +
       `<span>${w.res && G.street === 4 ? handNameOf(w.res) + '　' : ''}＋${fmtC(w.win)}</span></div>`).join('');
     html += `<div class="potBox result">${chipStack(winners.reduce((a, w) => a + w.win, 0), true)}<div>${rows}</div></div>`;
@@ -2659,6 +2666,7 @@ function render() {
     });
   });
   seats.innerHTML = html;
+  if (hasSdv()) sdvSync();
   seats.querySelectorAll('[data-cu]').forEach(el => {   // 持ち点を勢いよく数え上げる
     const from = +el.dataset.from, to = +el.dataset.to, t0 = ANIM[el.dataset.cu] + 250;
     const step = (t) => {
@@ -2743,7 +2751,7 @@ $('tableClose').onclick = () => $('tableBox').classList.add('hidden');
 updateCoinBox();
 updateRankBox();
 updateResume(); $('btnGiveUp').onclick = giveUp;
-$('btnBack').onclick = () => { updateRankBox(); updateResume(); G.token++; G.handOver = true; $('game').classList.add('hidden'); $('start').classList.remove('hidden'); sendPending(); };
+$('btnBack').onclick = () => { updateRankBox(); updateResume(); G.token++; G.handOver = true; if (hasSdv()) sdvClose(); $('game').classList.add('hidden'); $('start').classList.remove('hidden'); sendPending(); };
 function updateTypeBtn() { $('btnType').textContent = G.showType ? '型を隠す' : '型を見る'; $('btnType').classList.toggle('on', G.showType); }
 $('btnType').onclick = () => { G.showType = !G.showType; updateTypeBtn(); render(); };
 $('bReserve').onclick = () => { G.reserve = G.reserve ? null : 'checkfold'; updateReserveBtn(); };
@@ -2756,9 +2764,7 @@ $('rSlider').oninput = (e) => setRaise(+e.target.value);
 $('rMinus').onclick = () => setRaise(raiseState.to - 50);
 $('rPlus').onclick = () => setRaise(raiseState.to + 50);
 $('seats').addEventListener('click', (e) => {
-  const f = e.target.closest('[data-who]'); if (f && !e.target.closest('[data-sd]')) { showProfile(f.dataset.who); return; }
-  const r = e.target.closest('[data-sd]'); if (!r || G.street !== 4) return;
-  setSdFocus(+r.dataset.sd); render();
+  const f = e.target.closest('[data-who]'); if (f) showProfile(f.dataset.who);
 });
 $('endAgain').onclick = () => { $('endBox').classList.add('hidden'); showTables(); };
 $('endBack').onclick = () => { $('endBox').classList.add('hidden'); $('btnBack').click(); };

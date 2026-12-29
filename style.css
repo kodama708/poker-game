@@ -318,38 +318,11 @@ input[type=range]{accent-color:#b38a3e}
 #game #score small{font-size:11px;color:var(--muted)}
 
 /* ショーダウンの対決表（12/17）：卓の上の方の真ん中。勝った人が上。行を押すと役の5枚が光る */
-.sdBox{position:absolute;left:50%;top:20%;transform:translateX(-50%);width:58%;z-index:4;
   display:flex;flex-direction:column;gap:5px;padding:7px;border-radius:14px;
   background:linear-gradient(rgba(20,15,11,.94),rgba(12,9,7,.94));border:1px solid #8a6a2a;
   box-shadow:0 8px 24px rgba(0,0,0,.6)}
-.sdrow{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:10px;cursor:pointer;
   border:1px solid rgba(216,178,90,.15);background:rgba(255,255,255,.03)}
-.sdrow.won{background:linear-gradient(90deg,rgba(216,178,90,.22),rgba(216,178,90,.06))}
-.sdrow.focus{border-color:var(--gold2);box-shadow:0 0 0 1px var(--gold2),0 0 12px rgba(243,220,154,.35)}
-.sdwho{width:44px;font-weight:700;font-size:14px;color:var(--gold2);text-align:center}
-.sdcards{display:flex;gap:3px}
-.sdcards .card{width:34px;height:48px;font-size:16px;border-radius:5px}
-.sdcards .card .s{font-size:16px}
-.sdres{display:flex;flex-direction:column;line-height:1.2;min-width:0}
-.sdres b{font-size:15px;color:var(--text);white-space:nowrap}
-.sdres small{font-size:12px;color:var(--muted);white-space:nowrap}
-.sdrow.won .sdres b,.sdrow.won .sdres small{color:var(--gold2)}
-.sdhint{font-size:10px;color:#9c8b6a;text-align:center;margin-top:1px}
-.sdBox.many{gap:3px;padding:5px}
-.sdBox.many .sdrow{padding:2px 6px}
-.sdBox.many .sdcards .card{width:26px;height:36px;font-size:13px}
-.sdBox.many .sdcards .card .s{font-size:12px}
-.sdBox.many .sdres b{font-size:13px}
 /* 対決表を小さめに：場のカードや横の席の手札に重ならないように */
-.sdBox{width:auto;max-width:64%;top:19%;gap:4px;padding:6px}
-.sdrow{gap:7px;padding:3px 8px 3px 6px}
-.sdwho{width:auto;min-width:40px;white-space:nowrap;font-size:13px}
-.sdcards .card{width:28px;height:40px;font-size:14px;border-radius:4px}
-.sdcards .card .s{font-size:13px}
-.sdres b{font-size:14px}
-.sdres small{font-size:11px}
-.sdhint{font-size:9.5px}
-.sdBox.many .sdcards .card{width:24px;height:34px;font-size:12px}
 
 /* =========================================================
    アニメーション（12/17、テンポ重視）。transform は使わず translate / scale を使う
@@ -364,19 +337,10 @@ input[type=range]{accent-color:#b38a3e}
 .a-deal{animation:aDeal .22s ease-out both}
 .a-flip{animation:aFlip .24s ease-out both}
 .a-pop{animation:aPop .2s ease-out both}
-.sdBox.a-fade{animation:aFade .2s ease-out both}
-.sdBox{transform:none;translate:-50% 0}
 .muck{position:absolute;left:50%;top:50%;margin:-25px 0 0 -36px;display:flex;pointer-events:none;z-index:1;animation:aMuck .3s ease-in both}
 .muck .card{width:36px;height:50px}
 .flychip{position:absolute;z-index:6;pointer-events:none;animation:aFly .35s ease-in-out both}
 /* 4人以上のショーダウンでも場のカードに重ならないように、さらに詰める */
-.sdBox.many{top:18%;gap:2px;padding:4px}
-.sdBox.many .sdrow{padding:1px 6px}
-.sdBox.many .sdcards .card{width:22px;height:30px;font-size:11px;border-radius:3px}
-.sdBox.many .sdcards .card .s{font-size:10px}
-.sdBox.many .sdres b{font-size:12px}
-.sdBox.many .sdres small{font-size:10px}
-.sdBox.many .sdhint{display:none}
 
 /* トーナメント（12/17） */
 #modeLabel small{font-size:11px;color:#c9b58a;font-weight:400;letter-spacing:0}
@@ -732,7 +696,7 @@ body.mode-real #game #score{display:none}
 .seat.me .eqtag{right:auto;left:50%;top:auto;bottom:-13px;transform:translateX(-50%)}
 .seat.me .eqtag.swap{animation:eqSwapMe .7s ease-out both}
 @keyframes eqSwapMe{0%{transform:translateX(-50%) scale(1.6);box-shadow:0 0 0 0 rgba(255,236,170,.9)}60%{transform:translateX(-50%) scale(.95)}100%{transform:translateX(-50%) scale(1);box-shadow:0 0 0 12px rgba(255,236,170,0)}}
-#table.champing .sdBox,#table.champing .potBox{opacity:0;transition:opacity .3s}
+#table.champing .potBox{opacity:0;transition:opacity .3s}
 
 /* =========================================================
    分析画面（12/21 作り直し）：結論 → 根拠 → 詳しい数字
@@ -1026,26 +990,10 @@ body.shortView{padding-bottom:4px}
 .seat.face.sl .plate{left:-5px}
 .seat.face.sr .plate{right:-5px}
 /* ショーダウンの勝ち負けをはっきり見せる（12/24）：表の右に「勝ち／負け」の札、負けた人は表も顔も暗く、勝った人は金色に光らせる */
-.sdBox{max-width:72%}
-.sdrow.lost>.sdwho,.sdrow.lost>.sdcards,.sdrow.lost>.sdres{opacity:.55}
-.sdrow.won{border-color:rgba(243,220,154,.75);background:linear-gradient(90deg,rgba(216,178,90,.36),rgba(216,178,90,.12))}
-.sdw{margin-left:auto;flex:none;min-width:38px;text-align:center;padding:2px 6px;border-radius:7px;font-size:13px;font-weight:700;white-space:nowrap}
-.sdrow.won .sdw{background:var(--gold2);color:#1a120b}
-.sdrow.lost .sdw{background:#33291f;color:#b9ab90}
-.sdBox.many .sdw{font-size:11px;padding:1px 5px;min-width:32px}
 .seat.face.loser .faceImg{filter:grayscale(.85) brightness(.5)}
 .seat.loser .bubble.lose{background:#2a211a;color:#b9ab90;border-color:#5a4a34}
 .seat.winner{box-shadow:0 0 0 3px var(--gold2),0 0 24px 6px rgba(243,220,154,.65)}
-.sdBox.many .sdres small{letter-spacing:-.02em}
-.sdBox.many .sdrow{padding:2px 5px;gap:6px}
 /* 対決表が横の席の持ち点を隠さないように、表を詰め、決着のあいだは札の BTN などの印を外して短くする */
-.sdrow,.sdBox.many .sdrow{gap:5px;padding-left:4px;padding-right:4px}
-.sdBox{padding:4px}
-.sdwho{min-width:38px;font-size:12.5px}
-.sdcards{gap:2px}
-.sdcards .card{width:26px;height:37px}
-.sdw{padding:2px 5px;min-width:34px;font-size:12px}
-.sdBox.many .sdwho{font-size:12px;min-width:36px}
 .seat.face.insd .plate .pn{display:none}
 .seat.face.insd .plate{padding-left:7px}
 
@@ -1148,3 +1096,83 @@ body.shortView{padding-bottom:4px}
 .giveUp{position:absolute;right:16px;top:50%;transform:translateY(-50%);min-height:44px;padding:0 14px;border-radius:22px;font-size:13px;color:#e7cfa0;background:rgba(20,6,6,.55);border:1px solid rgba(216,178,90,.45)}
 .giveUp.sure{color:#fff;background:#8f1f1f}
 .playWrap:has(.giveUp:not(.hidden)) .playSuit{display:none}
+
+/* =========================================================
+   ショーダウンの演出（12/29、showdown.js）：ディーラーの視点・同時にめくる・大きな勝ち負け
+   段階のクラス：far＝ディーラー視点、flip＝めくる、named＝役の名前、done＝決着、eq＝オールインの勝率、lite＝簡単な演出、cut＝動きなし
+   ========================================================= */
+#sdFx{position:absolute;inset:-2px -6px -4px;z-index:20;overflow:hidden;display:none;background:radial-gradient(90% 60% at 50% 45%,#2a1b11,#0d0906 75%)}
+#game.sdv #sdFx{display:block}
+#game.sdv #mainBtns,#game.sdv #bReserve{display:none}
+#game.sdv :is(#seats,#board,#myHand,.felt,.feltEm):not(#sdFx *){visibility:hidden}   /* 下にある卓が、演出の外へはみ出して見えるのを防ぐ */
+#game #bSkip{position:absolute;right:12px;bottom:32px;z-index:15;height:46px;padding:0 20px;border-radius:23px;font-size:15px;color:var(--gold2);background:#1d150e;border:1px solid #8a6a2a}
+.sdRoom{position:absolute;inset:0;perspective:900px;perspective-origin:50% 30%}
+.sdPlane{position:absolute;transform-origin:50% 50%;border-radius:999px;overflow:hidden;transition:transform .5s cubic-bezier(.6,.02,.2,1)}
+#sdFx .sdPlane .feltImg{inset:0}
+#sdFx .sdPlane .feltEm{top:47.5%}
+#sdFx .sdPlane .feltEm::after{content:none!important}
+.sdGhost{isolation:isolate;position:absolute;inset:2px 6px 4px;transition:opacity .2s}
+.sdGhost *{animation:none!important}
+.sdGhost .seat:not(.folded) .mini,.sdGhost .flychip,.sdGhost .muck{display:none}
+#sdFx.far .sdGhost{opacity:0;pointer-events:none}
+.sdDark{position:absolute;inset:0;opacity:0;transition:opacity .45s;background:radial-gradient(75% 48% at 50% 56%,transparent 40%,rgba(5,3,2,.82) 100%),linear-gradient(#070504 0 14%,transparent 34%)}
+#sdFx.far .sdDark{opacity:1}
+.sdPot{position:absolute;transform:translate(-50%,-50%);opacity:0;background:rgba(12,8,5,.88);border:1px solid #8a6a2a;border-radius:12px;padding:5px 14px;font-weight:700;color:var(--gold2);white-space:nowrap;transition:opacity .25s .15s}
+.sdPot small{font-weight:400;font-size:13px;color:#b9ab90;margin-right:8px}
+#sdFx.far .sdPot{opacity:1}
+.sdWho{position:absolute;opacity:0;transform:translate(-50%,-30%) scale(.86);transition:opacity .3s .2s,transform .4s .15s cubic-bezier(.2,.8,.3,1),filter .35s}
+#sdFx.far .sdWho{opacity:1;transform:translate(-50%,-50%)}
+.sdWho .pic{position:absolute;inset:0;border-radius:50%;overflow:hidden;border:3px solid #8a6a2a;background:#1a120b;box-shadow:0 8px 24px rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--gold2);white-space:nowrap}
+.sdWho .pic svg{width:100%;height:100%}
+.sdWho.me .pic{border-color:var(--gold2);background:radial-gradient(circle at 35% 30%,#4a3520,#140d08 75%)}
+.sdWho b{position:absolute;left:50%;bottom:-10px;transform:translateX(-50%);white-space:nowrap;font-size:max(12px,.85em);line-height:1.4;background:#0e0a07;border:1px solid #8a6a2a;border-radius:13px;padding:1px 10px}
+#sdFx.done .sdWho.win .pic{border-color:var(--gold2);box-shadow:0 0 0 3px rgba(243,220,154,.33),0 0 34px rgba(243,220,154,.8)}
+#sdFx.done .sdWho.lose{filter:grayscale(1) brightness(.45)}
+.sdMat{position:absolute;border-radius:16px;border:2px solid var(--gold2);background:rgba(243,220,154,.08);box-shadow:0 0 18px rgba(243,220,154,.27);opacity:0;transform:translate(-50%,-50%) perspective(700px) rotateX(20deg);transition:opacity .25s .25s}
+#sdFx.far .sdMat{opacity:1} #sdFx.done.isLose .sdMat{opacity:.3}
+.sdSlot{position:absolute;transform:translate(-50%,-50%) perspective(700px) rotateX(16deg);border:1.5px dashed rgba(243,220,154,.25);border-radius:7px;opacity:0;transition:opacity .3s .3s}
+#sdFx.far .sdSlot{opacity:1}
+.sdCards{position:absolute;inset:0;pointer-events:none}
+.sdC{position:absolute;left:0;top:0;-webkit-transform-style:preserve-3d;transform-style:preserve-3d;transition:transform .5s cubic-bezier(.55,.05,.2,1),filter .3s}
+.sdC .in{position:absolute;inset:0;-webkit-transform-style:preserve-3d;transform-style:preserve-3d;transition:transform .3s ease-in-out}
+.sdC.down .in{transform:rotateY(180deg)}
+#sdFx.flip .sdC.h .in{transition:transform .4s cubic-bezier(.35,0,.2,1)}
+.sdC .sdF,.sdC .sdB{position:absolute;inset:0;display:block;min-height:0;padding:0;border:0;background:none;box-shadow:none;-webkit-backface-visibility:hidden;backface-visibility:hidden}
+.sdC .sdB{transform:rotateY(180deg)}
+#sdFx .sdC .card{width:100%;height:100%;font-size:var(--n);border-radius:7px;box-shadow:0 5px 12px rgba(0,0,0,.55)}
+#sdFx.done .sdC.hit .sdF .card{box-shadow:0 0 0 3px var(--gold2),0 0 22px rgba(243,220,154,.8)}
+#sdFx.done .sdC.miss{filter:brightness(.38) saturate(.6)}
+.sdC.lift{animation:sdLift .97s ease-in-out both}
+@keyframes sdLift{0%,100%{translate:0 0}40%{translate:0 -8px;filter:drop-shadow(0 0 8px rgba(243,220,154,.9))}60%{translate:0 -8px}}
+.sdTag{position:absolute;opacity:0;transform:translate(-50%,-50%) scale(1.5);white-space:nowrap;font-weight:800;line-height:1.4;color:#fff;background:rgba(14,10,7,.92);border:1px solid #8a6a2a;border-radius:20px;padding:4px 16px;transition:opacity .18s,transform .22s cubic-bezier(.2,.9,.3,1.2)}
+#sdFx.named .sdTag,#sdFx.eq .sdTag{opacity:1;transform:translate(-50%,-50%)}
+#sdFx.eq .sdTag.lead,#sdFx.done .sdTag.win{background:var(--gold2);color:#1a120b;border-color:var(--gold2)}
+#sdFx.done .sdTag.lose{opacity:.5}
+.sdTag.swap{animation:sdSwap .7s ease-out}
+@keyframes sdSwap{0%{scale:1.6;box-shadow:0 0 0 0 rgba(255,236,170,.9)}60%{scale:.95}100%{scale:1;box-shadow:0 0 0 12px rgba(255,236,170,0)}}
+.sdSide{position:absolute;transform:translate(-50%,-50%);opacity:0;white-space:nowrap;font-size:13px;font-weight:700;color:var(--gold2);transition:opacity .25s .2s}
+#sdFx.done .sdSide{opacity:1}
+.sdChips{position:absolute;left:0;top:0;width:0;height:0;opacity:0;pointer-events:none;transition:transform .45s cubic-bezier(.5,0,.3,1),opacity .25s}
+.sdChips .piles{position:absolute;left:0;bottom:-12px;transform:translateX(-50%);display:flex;align-items:flex-end;white-space:nowrap}
+#sdFx.far .sdChips{opacity:1} #sdFx:not(.done) .sdChips + .sdChips{opacity:0}
+.sdRay{position:absolute;left:50%;width:240%;aspect-ratio:1;transform:translate(-50%,-50%) scale(.3);opacity:0;border-radius:50%;pointer-events:none;background:repeating-conic-gradient(rgba(243,220,154,.2) 0 7deg,transparent 7deg 20deg);-webkit-mask:radial-gradient(circle,#000,transparent 52%);mask:radial-gradient(circle,#000,transparent 52%)}
+#sdFx.done.isWin .sdRay{opacity:1;transform:translate(-50%,-50%) rotate(16deg);transition:transform 1.1s cubic-bezier(.1,.7,.3,1),opacity .25s}
+.sdRes{position:absolute;left:0;right:0;transform:translateY(-50%);text-align:center;opacity:0;pointer-events:none}
+#sdFx.done .sdRes{opacity:1}
+.sdRes::before{content:"";position:absolute;inset:-14px 0;background:linear-gradient(90deg,transparent,rgba(10,7,5,.91) 22% 78%,transparent)}
+.sdRes>*{position:relative}
+.sdRes div{font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif CJK JP",serif;font-weight:800;line-height:1.15;white-space:nowrap;color:var(--gold2)}
+.sdRes p{margin:2px 0 0;font-size:16px;line-height:1.4;font-variant-numeric:tabular-nums;color:var(--text)} .sdRes p b{font-size:20px}
+.isWin .sdRes div{color:#ffe49a;text-shadow:0 0 22px #f3b93a,0 2px 0 #5a3a08}
+.isLose .sdRes div{color:#ff7d6e;text-shadow:0 0 18px #a01a1a,0 2px 0 #3a0808}
+.isOut .sdRes div{color:var(--text);scale:.72}
+#sdFx.done.play .sdRes div{animation:sdSlam .32s cubic-bezier(.2,.9,.3,1) both}
+@keyframes sdSlam{0%{transform:scale(2.1);opacity:0}65%{transform:scale(.95);opacity:1}100%{transform:none}}
+@keyframes sdIn{from{opacity:0}to{opacity:1}}
+.sdSp{position:absolute;width:5px;height:5px;border-radius:50%;background:#ffe49a;box-shadow:0 0 8px #ffcf5a;pointer-events:none}
+/* 簡単な演出：台は回さず、すっと切り替える */
+#sdFx.lite .sdPlane{transition:none} #sdFx.lite.play.far .sdPlane{animation:sdIn .3s ease-out both}
+#sdFx.lite .sdC{transition-duration:.32s,.2s} #sdFx.lite.flip .sdC.h .in{transition-duration:.26s}
+#sdFx.lite .sdWho{transition-duration:.22s;transition-delay:0s} #sdFx.lite .sdTag{transition-duration:.14s}
+#sdFx.lite .sdRay{display:none} #sdFx.lite.done.play .sdRes div{animation:sdIn .16s ease-out both} #sdFx.lite .sdChips{transition-duration:.3s,.2s}
+#sdFx.cut,#sdFx.cut *{transition:none!important;animation:none!important}

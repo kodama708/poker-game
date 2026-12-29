@@ -11,7 +11,9 @@ const SDV_LOOK3 = 300;       // 3人以上のとき、見比べる間を延ば�
 const SDV_BIG = 0.3;         // 自分の持ち点のこの割合以上を賭けていたら本格。オールインがあれば額によらず本格。自分が降りていれば、いつも簡単
 const SDV_AFTER_SKIP = 400;  // 飛ばした直後の2度押しで「次のハンド」まで押さないように待つ
 
-const SDV = { on: false, tok: 0, ps: [], phase: '', full: true, skip: false, done: null, el: null, base: null };
+const SDV = { on: false, tok: 0, ps: [], phase: '', full: true, skip: false, done: null, el: null, base: null, eq: null };
+// 横に4人以上並ぶときは狭いので、役の名前を2行にする（4人以上のとき、自分は手前の別の段）
+const sdvNarrow = () => SDV.ps.length - (SDV.ps.length > 3 && SDV.ps.some(p => p.human) ? 1 : 0) >= 4;
 const sdvK = (p) => (p.id - ME + NSEAT) % NSEAT;
 
 // だれとも勝負していない「はみ出した分」を除いた、実際に争っている額
@@ -25,6 +27,8 @@ function sdvIsFull() {
   const t = G.players.map(p => p.total).sort((a, b) => b - a);
   return Math.min(me.total, t[1]) >= G.hist.hero.start * SDV_BIG;
 }
+// 役の札の文字。数字（A・K・10 など）だけ、明朝体で大きくする（12/30）
+const sdvTagSet = (t, txt) => { t.innerHTML = txt.replace(/10|[2-9AKQJ]/g, '<i>$&</i>'); };
 // 並び（左から）：2人＝自分が左、3人＝自分が真ん中、4人以上＝相手が奥・自分は手前（いちばん後ろに入れる）
 function sdvOrder() {
   const live = G.players.filter(p => !p.folded && p.cards.length), me = live.find(p => p.human);
@@ -37,10 +41,10 @@ function sdvOrder() {
 // 始まりの位置は、いま画面に出ている卓・カードの位置をそのまま測って使う
 function sdvOpen() {
   const el = SDV.el = $('sdFx'), box = $('table').getBoundingClientRect(), felt = document.querySelector('#table .feltImg').getBoundingClientRect();
-  Object.assign(SDV, { on: true, ps: sdvOrder(), full: sdvIsFull(), phase: 'table', skip: false, done: null });
+  Object.assign(SDV, { on: true, ps: sdvOrder(), full: sdvIsFull(), phase: 'table', skip: false, done: null, eq: null });
   SDV.tok++;
   el.style.setProperty('--flip', (SDV.full ? SDV_FULL : SDV_LITE).find(s => s[0] === 'flip')[1] + 'ms');   // めくる動きの長さを、段階の長さにそろえる
-  el.className = 'cut' + (SDV.full ? '' : ' lite');
+  el.className = 'cut' + (SDV.full ? '' : ' lite') + (sdvNarrow() ? ' narrow' : '') + (SDV.ps.length > 3 ? ' deep' : '');
   const o = { x: box.left - 6, y: box.top - 2 };   // #sdFx は卓の余白（上2・横6・下4）まで広げてある
   const at = (n) => { const r = n && n.getBoundingClientRect(); return r && r.width ? { x: r.left + r.width / 2 - o.x, y: r.top + r.height / 2 - o.y, w: n.offsetWidth } : null; };
   SDV.base = { felt: { x: felt.left + felt.width / 2 - o.x, y: felt.top + felt.height / 2 - o.y, w: felt.width, h: felt.height },
@@ -49,7 +53,7 @@ function sdvOpen() {
   el.innerHTML = `<div class="sdRoom"><div class="sdPlane"><div class="feltImg"><i class="t"></i><i class="m"></i><i class="b"></i></div><div class="feltEm"></div></div></div>
     <div class="sdGhost">${$('seats').innerHTML}</div><div class="sdDark"></div><div class="sdRay"></div>
     ${SDV.ps.some(p => p.human) ? '<div class="sdMat"></div>' : ''}
-    ${SDV.ps.map(p => p.human ? '<div class="sdWho me"><div class="pic">あなた</div></div>' : `<div class="sdWho" data-who="${p.who}"><div class="pic">${faceOf(p.who)}</div><b>${p.name}</b></div>`).join('')}
+    ${SDV.ps.map(p => p.human ? '<div class="sdWho me"><div class="pic">あなた</div><b><i class="pct"></i></b></div>' : `<div class="sdWho" data-who="${p.who}"><div class="pic">${faceOf(p.who)}</div><b>${p.name}<i class="pct"></i></b></div>`).join('')}
     <div class="sdPot"><small>ポット</small>${fmtC(sdvPot())}</div>
     <div class="sdChips">${chipStack(sdvPot(), true)}</div>
     ${[0, 1, 2, 3, 4].map(() => '<div class="sdSlot"></div>').join('')}<div class="sdHush"></div><div class="sdCards"></div>
@@ -88,7 +92,7 @@ function sdvLayout() {
   });
   all('.sdWho').forEach((e, i) => { const s = spots[i]; put(e, s.wx, s.wy, { width: s.wz + 'px', height: s.wz + 'px', fontSize: Math.max(11, s.wz * .2) + 'px' }); });
   all('.sdTag').forEach((e, i) => { const s = spots[i], len = Math.max(4, ...e.textContent.split('\n').map(t => t.length));
-    put(e, s.tx, s.ty + (e.textContent.includes('\n') ? 2.9 * u : 0), { fontSize: Math.max(10, Math.min(m === 2 ? 4.9 * u : 4.3 * u, s.tw * u / len)) + 'px', padding: m === 2 && !deep ? '' : '3px 8px' }); });
+    put(e, s.tx, s.ty + (e.textContent.includes('\n') ? 2.9 * u : 0), { fontSize: Math.max(10, Math.min(m === 2 ? 4.7 * u : 3.7 * u, s.tw * u / len * (m === 3 ? .92 : 1))) + 'px', padding: m === 2 && !deep ? '' : m > 3 ? '3px 7px' : '4px 11px' }); });
   all('.sdSide').forEach((e, i) => put(e, spots[i].tx, spots[i].sy));
   if (mi >= 0) { const s = spots[mi]; put(q('.sdMat'), s.x, s.y, { width: 47 * s.z / .98 * u + 'px', height: ch * s.z * 1.15 + 'px' }); }
   // カード：いちばん大きいときの大きさで作って縮める（拡大するとぼやけるため）
@@ -166,12 +170,17 @@ function sdvSync() {
   const eq = !G.handOver && G.equity;
   el.classList.toggle('eq', !!eq);
   if (!eq) return;
-  const top = Math.max(...eq.map(e => e.eq));
+  // 役はカードの下の札、勝率は名札に出す（12/30）。どちらも、勝率が新しくなったとき＝場札をめくり終わったときだけ変える（先に変えると、伏せたカードの中身が分かってしまう）
+  if (eq === SDV.eq) return;
+  const first = !SDV.eq; SDV.eq = eq;
+  const top = Math.max(...eq.map(e => e.eq)), who = el.querySelectorAll('.sdWho'), two = sdvNarrow();
   el.querySelectorAll('.sdTag').forEach((t, i) => {
-    const e = eq.find(x => x.id === SDV.ps[i].id); if (!e) return;
-    const lead = e.eq === top, was = t.classList.contains('lead');
-    t.textContent = Math.round(e.eq * 100) + '%'; t.classList.toggle('lead', lead);
-    if (lead && !was && G.eqSwap) { t.classList.remove('swap'); void t.offsetWidth; t.classList.add('swap'); }
+    const p = SDV.ps[i], e = eq.find(x => x.id === p.id); if (!e) return;
+    const lead = e.eq === top, was = t.classList.contains('lead'), w = handWord(p.cards.concat(G.board)), txt = w[0] + (two && !p.human && w[0] ? '\n' : '') + w[1], old = t.textContent;
+    sdvTagSet(t, txt); t.classList.toggle('lead', lead); who[i].classList.toggle('lead', lead);
+    who[i].querySelector('.pct').innerHTML = Math.round(e.eq * 100) + '<small>%</small>';
+    // 役が変わった人と、逆転して先頭になった人の札を光らせる
+    if (!first && (txt !== old || (lead && !was))) { t.classList.remove('swap'); void t.offsetWidth; t.classList.add('swap'); }
   });
   sdvLayout();
 }
@@ -202,11 +211,11 @@ function sdvFill() {
     d.plus = '＋' + rankName(d.order[i]); top.forEach(t => { const x = info.get(t); x.plus = '＋' + rankName(x.order[i]); x.key = x.order[i]; });
   });
   top.forEach(p => { const d = info.get(p); d.five.forEach(c => used.add(ck(c))); d.core.concat(d.five.filter(c => c.r === d.key)).forEach(c => hit.add(ck(c))); });
-  const mi = SDV.ps.indexOf(me), narrow = SDV.ps.length - (SDV.ps.length > 3 && mi >= 0 ? 1 : 0) >= 4;   // 横に4人以上並ぶときは、名前を2行にする
+  const mi = SDV.ps.indexOf(me), narrow = sdvNarrow();
   const label = (p, i) => { const d = info.get(p); return d.a + (narrow && i !== mi && d.a ? '\n' : '') + d.b + (d.plus || ''); };
   el.classList.remove('eq');
   el.querySelectorAll('.sdC').forEach(e => { const own = e.classList.contains('h') ? SDV.ps[e.dataset.i >> 1].sdr !== 'lose' : true, h = own && hit.has(+e.dataset.ck); const k = own && !h && used.has(+e.dataset.ck); e.classList.toggle('hit', h); e.classList.toggle('kick', k); e.classList.toggle('miss', !h && !k); });
-  el.querySelectorAll('.sdWho,.sdTag').forEach((e, i) => { const p = SDV.ps[i % SDV.ps.length], w = p.sdr !== 'lose'; e.classList.remove('lead', 'swap'); e.classList.toggle('win', w); e.classList.toggle('lose', !w); if (e.classList.contains('sdTag')) e.textContent = label(p, i % SDV.ps.length); });
+  el.querySelectorAll('.sdWho,.sdTag').forEach((e, i) => { const p = SDV.ps[i % SDV.ps.length], w = p.sdr !== 'lose'; e.classList.remove('lead', 'swap'); e.classList.toggle('win', w); e.classList.toggle('lose', !w); if (e.classList.contains('sdTag')) sdvTagSet(e, label(p, i % SDV.ps.length)); });
   el.querySelectorAll('.sdSide').forEach((e, i) => { const p = SDV.ps[i]; e.textContent = p.sdr === 'lose' && p.win > 0 ? '別ポット ＋' + fmtC(p.win) : ''; });
   // 引き分けは、勝った人数だけチップの山を用意する
   const chips = q('.sdChips'); chips.innerHTML = chipStack(top[0].win || sdvPot(), true);

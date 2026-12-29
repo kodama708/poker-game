@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261229234720';
+const APP_VERSION = '20261230005445';
 // iPhone のホーム画面アプリは古い版を覚えていることがあるので、開いたときに新しい版があれば読み直す
 (async () => {
   try {
@@ -2630,6 +2630,14 @@ function nowHand(cards) {
   const res = eval7(best), cat = res.cat, same = (c) => best.filter(o => o.r === c.r).length;
   const use = cat === 0 ? [] : [1, 2, 3, 7].includes(cat) ? best.filter(c => same(c) >= 2) : best;
   return { cat, lv: isRoyal(res) ? 9 : cat, name: handNameOf(res), use: new Set(use.map(ck)) };
+}
+// オールインの途中経過で見せる役の名前（12/30）。[前半, 後半]（狭いときは2行に分ける）。途中なので「ハイカード」は数字を出さない
+function handWord(cards) {
+  const h = nowHand(cards), cnt = {}; cards.filter(c => h.use.has(ck(c))).forEach(c => { cnt[c.r] = (cnt[c.r] || 0) + 1; });
+  const [x, y] = Object.keys(cnt).map(Number).sort((a, b) => cnt[b] - cnt[a] || b - a);
+  if ([1, 3, 7].includes(h.cat)) return [rankName(x) + 'の', h.name];
+  if (h.cat === 2 || h.cat === 6) return [`${rankName(x)}と${rankName(y)}の`, h.name];
+  return ['', h.name];
 }
 // 表示のオン・オフ（ホームのメニュー）。選んでいなければ、彼女（b）はオン、自分（a）はオフから始める（12/25）
 const LS_HANDHELP = 'pokerHandHelp';

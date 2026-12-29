@@ -1116,7 +1116,15 @@ body.shortView{padding-bottom:4px}
 .sdWho .pic{position:absolute;inset:0;border-radius:50%;overflow:hidden;border:3px solid #8a6a2a;background:#1a120b;box-shadow:0 8px 24px rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--gold2);white-space:nowrap}
 .sdWho .pic svg{width:100%;height:100%}
 .sdWho.me .pic{border-color:var(--gold2);background:radial-gradient(circle at 35% 30%,#4a3520,#140d08 75%)}
-.sdWho b{position:absolute;left:50%;bottom:-10px;transform:translateX(-50%);white-space:nowrap;font-size:max(12px,.85em);line-height:1.4;background:#0e0a07;border:1px solid #8a6a2a;border-radius:13px;padding:1px 10px}
+.sdWho b{position:absolute;left:50%;bottom:-10px;transform:translateX(-50%);white-space:nowrap;font-size:max(12px,.85em);line-height:1.4;background:#0e0a07;border:1px solid #8a6a2a;border-radius:3px;letter-spacing:.04em;padding:1px 10px}
+/* 勝率（オールインの途中だけ）：名札の中、名前の横に */
+.sdWho .pct small{font-size:.62em;margin-left:1px;opacity:.85}
+.sdWho .pct{display:none;font:800 1.5em/1.15 "Hiragino Mincho ProN","Yu Mincho","Noto Serif CJK JP",serif;margin-left:.45em;font-variant-numeric:tabular-nums;color:#fff}
+.sdWho.me b{display:none} .sdWho.me .pct{margin:0}
+#sdFx.eq .sdWho .pct{display:inline} #sdFx.eq .sdWho b{display:block;bottom:-15px;line-height:1.25}
+#sdFx.eq .sdWho.lead b{background:var(--gold2);color:#1a120b;border-color:var(--gold2)} #sdFx.eq .sdWho.lead .pct{color:#1a120b}
+#sdFx.eq.narrow .sdWho b{padding:1px 7px;font-size:11px} #sdFx.eq.narrow .sdWho .pct{font-size:1.3em;margin-left:.3em}
+#sdFx.eq.deep .sdWho.me b{bottom:-7px;padding:0 8px}
 #sdFx.done .sdWho.win .pic{border-color:var(--gold2);box-shadow:0 0 0 3px rgba(243,220,154,.33),0 0 34px rgba(243,220,154,.8)}
 #sdFx.done .sdWho.lose{filter:grayscale(.35) brightness(.75)}   /* 負けた側も、カードと役が読める明るさで残す（12/29） */
 .sdMat{position:absolute;border-radius:16px;border:2px solid var(--gold2);background:rgba(243,220,154,.08);box-shadow:0 0 18px rgba(243,220,154,.27);opacity:0;transform:translate(-50%,-50%) perspective(700px) rotateX(20deg);transition:opacity .25s .25s}
@@ -1147,12 +1155,19 @@ body.shortView{padding-bottom:4px}
 #sdFx.hold .sdC.h.down .sdB::after{opacity:1;transition:opacity .9s ease-in}
 .sdC.lift{animation:sdLift .97s ease-in-out both}
 @keyframes sdLift{0%,100%{translate:0 0}40%{translate:0 -8px;filter:drop-shadow(0 0 8px rgba(243,220,154,.9))}60%{translate:0 -8px}}
-.sdTag{position:absolute;opacity:0;transform:translate(-50%,-50%) scale(1.5);white-space:pre;text-align:center;font-weight:800;line-height:1.4;color:#fff;background:rgba(14,10,7,.92);border:1px solid #8a6a2a;border-radius:20px;padding:4px 16px;transition:opacity .18s,transform .22s cubic-bezier(.2,.9,.3,1.2)}
+.sdTag{position:absolute;opacity:0;transform:translate(-50%,-50%) scale(1.5);white-space:pre;text-align:center;font-weight:600;letter-spacing:.05em;line-height:1.4;color:#efe3c4;background:linear-gradient(#caa24c,#7d5b1e);clip-path:var(--cut);isolation:isolate;padding:5px 18px;transition:opacity .18s,transform .22s cubic-bezier(.2,.9,.3,1.2)}
+/* 役の札（12/30）：角を落とした金の枠。外側が金、内側（::before）が黒。数字だけ明朝体。勝っている人は金の札 */
+.sdTag,.sdTag::before{--cut:polygon(9px 0,calc(100% - 9px) 0,100% 50%,calc(100% - 9px) 100%,9px 100%,0 50%)}
+#sdFx.narrow .sdTag,#sdFx.narrow .sdTag::before{--cut:polygon(7px 0,calc(100% - 7px) 0,100% 7px,100% calc(100% - 7px),calc(100% - 7px) 100%,7px 100%,0 calc(100% - 7px),0 7px)}
+.sdTag::before{content:"";position:absolute;inset:1.5px 2px;z-index:-1;background:linear-gradient(#1d150d,#0b0705);clip-path:var(--cut)}
+.sdTag i{font:800 1.22em/1 "Hiragino Mincho ProN","Yu Mincho","Noto Serif CJK JP",serif;letter-spacing:0;color:#ffe49a}
+#sdFx.eq .sdTag.lead i,#sdFx.done .sdTag.win i{color:inherit}
+#sdFx.eq .sdTag.lead::before,#sdFx.done .sdTag.win::before{background:linear-gradient(#ffe9ac,#d9a93f)}
 #sdFx.named .sdTag,#sdFx.eq .sdTag{opacity:1;transform:translate(-50%,-50%)}
-#sdFx.eq .sdTag.lead,#sdFx.done .sdTag.win{background:var(--gold2);color:#1a120b;border-color:var(--gold2)}
+#sdFx.eq .sdTag.lead,#sdFx.done .sdTag.win{background:#fff3c8;color:#1a1005}
 #sdFx.done .sdTag.lose{opacity:.95}
 .sdTag.swap{animation:sdSwap .7s ease-out}
-@keyframes sdSwap{0%{scale:1.6;box-shadow:0 0 0 0 rgba(255,236,170,.9)}60%{scale:.95}100%{scale:1;box-shadow:0 0 0 12px rgba(255,236,170,0)}}
+@keyframes sdSwap{0%{scale:1.18;filter:brightness(1.9)}60%{scale:.97}100%{scale:1;filter:none}}
 .sdSide{position:absolute;transform:translate(-50%,-50%);opacity:0;white-space:nowrap;font-size:13px;font-weight:700;color:var(--gold2);transition:opacity .25s .2s}
 #sdFx.done .sdSide{opacity:1}
 .sdChips{position:absolute;left:0;top:0;width:0;height:0;opacity:0;pointer-events:none;transition:transform .45s cubic-bezier(.5,0,.3,1),opacity .25s}

@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261229231735';
+const APP_VERSION = '20261229234720';
 // iPhone のホーム画面アプリは古い版を覚えていることがあるので、開いたときに新しい版があれば読み直す
 (async () => {
   try {
@@ -2492,7 +2492,7 @@ function humanAct(kind, to) {
 // =========================================================
 // 席の位置（自分から時計回り、%）。自分は左下、真ん中の下は自分の手札の場所
 const SEAT_XY = [[17, 89], [10.5, 44], [10.5, 18.5], [50, 10.5], [89.5, 18.5], [89.5, 44]];   // 常連の顔が手札で隠れすぎないように、手札を下へずらしたぶん席を調整（12/17）   // 上の席を少し下げた（12/17、吹き出しがヘッダーに当たらないように）
-const BET_XY  = [[35, 76], [27.5, 39], [27, 23.8], [50, 28], [73, 23.8], [72.5, 39]];   // 顔の下の帯と、肩の上の手札の間（12/29）
+const BET_XY  = [[42, 76], [26, 37.4], [27, 30], [50, 24.4], [73, 30], [74, 37.4]];   // 6人とも賭けても、賭けた額どうし・顔の下の札・ポットと重ならない位置（12/29）
 const BTN_XY  = [[31, 81], [25.5, 54.2], [23.5, 28.6], [66.5, 17.5], [76.5, 28.6], [74.5, 54.2]];
 
 // ---------- アニメーション（12/17、テンポ重視：1つ 0.2〜0.3 秒） ----------
@@ -2574,9 +2574,9 @@ function chipPiles(c, maxPiles) {
   CHIP_DENOMS.forEach(([, col], i) => { let n = cnt[i]; while (n > 0) { out.push([col, Math.min(n, PILE_MAX)]); n -= PILE_MAX; } });
   return out.slice(0, maxPiles);
 }
-function chipStack(c, big = false, max = 4) {
+function chipStack(c, big = false, max = big ? 6 : 4) {
   const size = big ? 24 : 18, step = big ? 4 : 3;
-  const piles = chipPiles(c, big ? 6 : max);
+  const piles = chipPiles(c, max);
   const tall = Math.max(...piles.map(([, n]) => n));
   const h = piles.map(([col, n]) => {
     let s = '';
@@ -2723,7 +2723,7 @@ function render() {
     const [x, y] = SEAT_XY[k];
     // トーナメントで抜けた人は空席（順位を出す）
     if (p.out) { html += `<div data-k="seat${i}" class="seat out face ${k === 1 || k === 2 ? 'sl' : k > 3 ? 'sr' : 'st'}" style="left:${x}%;top:${y}%"><div class="faceImg">${faceOf(p.who)}</div>${infoTag(p.name || '', `${p.place}位`)}</div>`; return; }
-    const cls = ['seat', p.human ? 'me' : '', p.folded ? 'folded' : '', won(p) ? 'winner' : '', (sd && p.sdr === 'lose') ? 'loser' : '', sd ? 'insd' : '', (bigPot && won(p)) ? 'bigwin' : '', (p.human && G.champFx) ? 'champ' : '', (!G.handOver && G.toAct === i && canAct(p)) ? 'turn' : ''].join(' ');
+    const cls = ['seat', p.human ? 'me' : '', p.human && p.stack >= 100000 ? 'long' : '', p.folded ? 'folded' : '', won(p) ? 'winner' : '', (sd && p.sdr === 'lose') ? 'loser' : '', sd ? 'insd' : '', (bigPot && won(p)) ? 'bigwin' : '', (p.human && G.champFx) ? 'champ' : '', (!G.handOver && G.toAct === i && canAct(p)) ? 'turn' : ''].join(' ');
     let mini = '';
     if (!p.human && !p.folded && p.cards.length) {
       const sidx = G.players.filter(o => o.showCards && !o.human && !o.folded).indexOf(p);
@@ -2749,7 +2749,7 @@ function render() {
       ${infoTag('あなた', stackNum(p, i))}${eqTag(i)}${p.human && G.champFx ? CROWN_SVG : ''}
       ${!p.human && G.showType ? `<div class="typ">${p.type}</div>` : ''}
       ${mini}${muck}</div>`;
-    if (p.bet > 0) { const [bx, by] = BET_XY[k]; html += `<div data-k="bet${i}-${animGen}-${G.street}" class="betchip ${k === 1 || k === 2 ? 'sl' : k > 3 ? 'sr' : ''}" style="left:${bx}%;top:${by}%">${chipStack(p.bet, false, k === 2 || k === 4 ? 1 : k ? 2 : 4)}<b>${fmtC(p.bet)}</b></div>`; }
+    if (p.bet > 0) { const [bx, by] = BET_XY[k]; html += `<div data-k="bet${i}-${animGen}-${G.street}" class="betchip ${k === 1 || k === 2 ? 'sl' : k > 3 ? 'sr' : k ? '' : 'mine'}${p.bet >= 10000 ? ' long' : ''}" style="left:${bx}%;top:${by}%">${chipStack(p.bet, false, k === 3 || !k ? 2 : 1)}<b>${fmtC(p.bet)}</b></div>`; }
     if (i === G.button) { const [dx, dy] = BTN_XY[k]; html += `<div data-k="btn${i}" class="dealer" style="left:${dx}%;top:${dy}%">D</div>`; }
   });
   const cp = collectedPot();
@@ -2761,7 +2761,7 @@ function render() {
       (w.human ? `<span>＋${fmtC(net)}</span>` : net ? `<small>あなた −${fmtC(-net)}</small>` : '') + '</div>').join('');
     html += `<div class="potBox result">${chipStack(winners.reduce((a, w) => a + w.win, 0), true)}<div>${rows}</div></div>`;
   } else {
-    html += `<div class="potBox">${cp > 0 ? chipStack(cp, true) : ''}<div><small>ポット</small><b>${fmtC(potTotal())}</b></div></div>`;
+    html += `<div class="potBox">${cp > 0 ? chipStack(cp, potTotal() < 10000, 2) : ''}<div><small>ポット</small><b>${fmtC(potTotal())}</b></div></div>`;
   }
   // C：真ん中のチップが、勝った人の席へ滑っていく
   winners.forEach(w => {

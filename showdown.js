@@ -113,7 +113,7 @@ function sdvLayout() {
     const side = !s ? 0 : deep && i === mi ? -1 : i < m - 1 ? 1 : -1, to = go ? [s.wx + side * (s.wz * .5 + (deep && i === mi ? 9 : 5.5) * u), s.wy + 3.5 * u] : mid;
     e.style.transform = `translate(${to[0]}px,${to[1]}px) scale(${go || deep ? .6 : 1})`;
   });
-  put(q('.sdPot'), cx, Y(5), { fontSize: Math.max(16, 5 * u) + 'px' });
+  put(q('.sdPot'), cx, Y(5), { fontSize: Math.max(20, 6 * u) + 'px' });
   q('.sdRay').style.top = Y(88) + 'px'; q('.sdRes').style.top = Y(89) + 'px';
   const big = q('.sdRes div'), len = big.textContent.length;
   big.style.fontSize = Math.min(Math.max(32, 12.2 * u), W * .94 / Math.max(6, len) * 1.25) + 'px';

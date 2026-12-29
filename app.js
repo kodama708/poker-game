@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261229142126';
+const APP_VERSION = '20261229144714';
 // iPhone のホーム画面アプリは古い版を覚えていることがあるので、開いたときに新しい版があれば読み直す
 (async () => {
   try {
@@ -2425,8 +2425,8 @@ function humanAct(kind, to) {
 // =========================================================
 // 席の位置（自分から時計回り、%）。自分は左下、真ん中の下は自分の手札の場所
 const SEAT_XY = [[17, 89], [10.5, 44], [10.5, 18.5], [50, 10.5], [89.5, 18.5], [89.5, 44]];   // 常連の顔が手札で隠れすぎないように、手札を下へずらしたぶん席を調整（12/17）   // 上の席を少し下げた（12/17、吹き出しがヘッダーに当たらないように）
-const BET_XY  = [[35, 76], [22.5, 40], [23.5, 25.5], [50, 30], [76.5, 25.5], [77.5, 40]];   // チップの枚数で出すと数字が長くなるので、横の席のチップを名札から少し離した（12/17）
-const BTN_XY  = [[31, 81], [24, 37], [24, 14], [64, 8], [76, 14], [76, 37]];
+const BET_XY  = [[35, 76], [27.5, 39], [27, 23.8], [50, 28], [73, 23.8], [72.5, 39]];   // 顔の下の帯と、肩の上の手札の間（12/29）
+const BTN_XY  = [[31, 81], [25.5, 54.2], [23.5, 28.6], [66.5, 17.5], [76.5, 28.6], [74.5, 54.2]];
 
 // ---------- アニメーション（12/17、テンポ重視：1つ 0.2〜0.3 秒） ----------
 // 画面は毎回まるごと描き直すので、動きごとに「始まった時刻」を覚えておき、描き直しても途中から続ける（animation-delay を負にする）
@@ -2562,6 +2562,11 @@ function openRanks() {
   $('rkBox').classList.remove('hidden');
 }
 
+// 席の上の小さな札（12/29）：席の名前（BTN など）と、最後の行動。額はすぐ横のチップの数字で見せるので、ここには出さない。降りた人は顔が暗くなるので出さない
+const lastWord = (t) => (t || '').replace(/ [\d,]+$/, '');
+const actTag = (p, i, a) => p.folded ? '' : `<div class="bubble${p.last ? ' a-pop' : ''}" style="${p.last ? a : ''}"><i>${posOf(i)}</i>${p.last ? `<span>${lastWord(p.last)}</span>` : ''}</div>`;
+// 顔の下の帯（12/29、中継風）：名前と持ち点
+const infoTag = (name, val) => `<div class="info"><small>${name}</small><b>${val}</b></div>`;
 function render() {
   updateStage();
   $('handNo').textContent = `ハンド ${G.handNo}`;
@@ -2616,7 +2621,7 @@ function render() {
     const k = (i - ME + NSEAT) % NSEAT;
     const [x, y] = SEAT_XY[k];
     // トーナメントで抜けた人は空席（順位を出す）
-    if (p.out) { html += `<div class="seat out face ${k === 1 || k === 2 ? 'sl' : k > 3 ? 'sr' : 'st'}" style="left:${x}%;top:${y}%"><div class="faceImg">${faceOf(p.who)}</div><div class="plate"><span class="pn">${p.place}位</span>${p.name || ''}</div></div>`; return; }
+    if (p.out) { html += `<div class="seat out face ${k === 1 || k === 2 ? 'sl' : k > 3 ? 'sr' : 'st'}" style="left:${x}%;top:${y}%"><div class="faceImg">${faceOf(p.who)}</div>${infoTag(p.name || '', `${p.place}位`)}</div>`; return; }
     const cls = ['seat', p.human ? 'me' : '', p.folded ? 'folded' : '', won(p) ? 'winner' : '', (sd && p.sdr === 'lose') ? 'loser' : '', sd ? 'insd' : '', (bigPot && won(p)) ? 'bigwin' : '', (p.human && G.champFx) ? 'champ' : '', (!G.handOver && G.toAct === i && canAct(p)) ? 'turn' : ''].join(' ');
     let mini = '';
     if (!p.human && !p.folded && p.cards.length) {
@@ -2633,16 +2638,15 @@ function render() {
     if (!p.human) {   // 常連は顔の絵。名前と持ち点は、丸の上の札に出す
       html += `<div class="${cls} face ${k === 1 || k === 2 ? 'sl' : k > 3 ? 'sr' : 'st'}" data-who="${p.who}" style="left:${x}%;top:${y}%">
       <div class="faceImg">${faceOf(p.who)}</div>
-      ${won(p) ? `<div class="bubble win a-pop" style="${anim(`w${hn}-${i}`, 250, 200) || ''}">${sd && p.sdr === 'tie' ? '引き分け' : '勝ち'} ＋${fmtC(p.win)}</div>` : sd && p.sdr === 'lose' ? `<div class="bubble lose">負け</div>` : (p.last ? `<div class="bubble a-pop" style="${anim(`u${hn}-${i}-${p.actN}-${p.last}`, 0, 200) || 'animation:none'}">${p.last}</div>` : '')}
-      <div class="plate"><span class="pn">${posOf(i)}</span>${p.name}<b>${stackNum(p, i)}</b></div>${eqTag(i)}
+      ${won(p) ? `<div class="bubble win a-pop" style="${anim(`w${hn}-${i}`, 250, 200) || ''}">${sd && p.sdr === 'tie' ? '引き分け' : '勝ち'} ＋${fmtC(p.win)}</div>` : sd && p.sdr === 'lose' ? `<div class="bubble lose">負け</div>` : actTag(p, i, p.last && anim(`u${hn}-${i}-${p.actN}-${p.last}`, 0, 200) || 'animation:none')}
+      ${infoTag(p.name, stackNum(p, i))}${eqTag(i)}
       ${G.showType ? `<div class="typ">${p.type === '仙人' ? '？' : p.type}</div>` : ''}
       ${mini}${muck}</div>`;
     } else
     html += `<div class="${cls}" style="left:${x}%;top:${y}%">
-      ${won(p) ? `<div class="bubble win a-pop" style="${anim(`w${hn}-${i}`, 250, 200) || ''}">${sd && p.sdr === 'tie' ? '引き分け' : '勝ち'} ＋${fmtC(p.win)}</div>` : sd && p.sdr === 'lose' ? `<div class="bubble lose">負け</div>` : (p.last ? `<div class="bubble a-pop" style="${anim(`u${hn}-${i}-${p.actN}-${p.last}`, 0, 200) || 'animation:none'}">${p.last}</div>` : '')}
-      <div class="pos">${posOf(i)}</div>
-      <div class="stk">${stackNum(p, i)}</div>${eqTag(i)}${p.human && G.champFx ? CROWN_SVG : ''}
-      ${!p.human && G.showType ? `<div class="typ">${p.type}</div>` : (p.human ? '<div class="typ">あなた</div>' : '')}
+      ${won(p) ? `<div class="bubble win a-pop" style="${anim(`w${hn}-${i}`, 250, 200) || ''}">${sd && p.sdr === 'tie' ? '引き分け' : '勝ち'} ＋${fmtC(p.win)}</div>` : sd && p.sdr === 'lose' ? `<div class="bubble lose">負け</div>` : actTag(p, i, p.last && anim(`u${hn}-${i}-${p.actN}-${p.last}`, 0, 200) || 'animation:none')}
+      ${infoTag('あなた', stackNum(p, i))}${eqTag(i)}${p.human && G.champFx ? CROWN_SVG : ''}
+      ${!p.human && G.showType ? `<div class="typ">${p.type}</div>` : ''}
       ${mini}${muck}</div>`;
     if (p.bet > 0) { const [bx, by] = BET_XY[k]; html += `<div class="betchip ${k === 1 || k === 2 ? 'sl' : k > 3 ? 'sr' : ''}" style="left:${bx}%;top:${by}%">${chipStack(p.bet, false, k === 2 || k === 4 ? 1 : k ? 2 : 4)}<b>${fmtC(p.bet)}</b></div>`; }
     if (i === G.button) { const [dx, dy] = BTN_XY[k]; html += `<div class="dealer" style="left:${dx}%;top:${dy}%">D</div>`; }
@@ -2650,11 +2654,11 @@ function render() {
   const cp = collectedPot();
   const winners = G.handOver ? G.players.filter(p => p.win > 0) : [];
   if (winners.length) {
-    const rows = winners.map(w => `<div class="wrow"><b>${w.human ? 'あなた' : w.name} の勝ち</b>` +
+    const rows = winners.map(w => `<div class="wrow"><b>${w.human ? 'あなた' : w.name}の勝ち</b>` +
       `<span>${w.res && G.street === 4 ? handNameOf(w.res) + '　' : ''}＋${fmtC(w.win)}</span></div>`).join('');
     html += `<div class="potBox result">${chipStack(winners.reduce((a, w) => a + w.win, 0), true)}<div>${rows}</div></div>`;
   } else {
-    html += `<div class="potBox">${cp > 0 ? chipStack(cp, true) : ''}<div><small>ポット</small><b>${fmtC(cp)}</b></div></div>`;
+    html += `<div class="potBox">${cp > 0 ? chipStack(cp, true) : ''}<div><small>ポット</small><b>${fmtC(potTotal())}</b></div></div>`;
   }
   // C：真ん中のチップが、勝った人の席へ滑っていく
   winners.forEach(w => {

@@ -405,11 +405,8 @@ body.mode-real #game #score{display:none}
 .seat.face{padding:0;overflow:visible;justify-content:center;background:#120c08;border:2px solid #8a6a2a;cursor:pointer}
 .seat.face .faceImg{position:absolute;inset:0;border-radius:50%;overflow:hidden}
 .seat.face .faceImg svg{width:100%;height:100%;display:block}
-.seat.face .plate{position:absolute;top:-11px;left:50%;transform:translateX(-50%);white-space:nowrap;z-index:2;
   display:flex;align-items:center;gap:4px;padding:1px 7px 1px 2px;border-radius:10px;font-size:11px;font-weight:700;color:var(--gold2);
   background:linear-gradient(#21180f,#120d09);border:1px solid #8a6a2a;box-shadow:0 2px 6px rgba(0,0,0,.6)}
-.seat.face .plate .pn{font-size:9px;font-weight:700;color:#1a120b;background:#c9a45a;border-radius:7px;padding:0 4px;line-height:14px}
-.seat.face .plate b{color:var(--text);font-weight:600;font-variant-numeric:tabular-nums}
 .seat.face .bubble{top:-30px}
 .seat.face .typ{top:auto;bottom:auto;top:50%;right:-14px;transform:translateY(-50%)}
 .seat.face.folded .faceImg{filter:grayscale(.7) brightness(.6)}
@@ -978,8 +975,6 @@ body.shortView{padding-bottom:4px}
 .seat.face .mini.show .card{width:31px;height:43px;font-size:15px}
 .seat.face.sl .mini:not(.show){left:auto;right:-9px;transform:none}
 .seat.face.sr .mini:not(.show){left:-9px;transform:none}
-.seat.face.sl .plate{left:-8px;transform:none}
-.seat.face.sr .plate{left:auto;right:-8px;transform:none}
 /* 横の席のチップは、席の側をそろえて真ん中へ伸ばす（額が大きくてもポットや顔にかからない） */
 .betchip.sl{transform:translate(0,-50%)} .betchip.sr{transform:translate(-100%,-50%)}
 
@@ -987,15 +982,11 @@ body.shortView{padding-bottom:4px}
 #table .felt{left:11%;right:11%;top:10%}
 #table #board{gap:5px}
 #table #board .card{width:53px;height:75px}
-.seat.face.sl .plate{left:-5px}
-.seat.face.sr .plate{right:-5px}
 /* ショーダウンの勝ち負けをはっきり見せる（12/24）：表の右に「勝ち／負け」の札、負けた人は表も顔も暗く、勝った人は金色に光らせる */
 .seat.face.loser .faceImg{filter:grayscale(.85) brightness(.5)}
 .seat.loser .bubble.lose{background:#2a211a;color:#b9ab90;border-color:#5a4a34}
 .seat.winner{box-shadow:0 0 0 3px var(--gold2),0 0 24px 6px rgba(243,220,154,.65)}
 /* 対決表が横の席の持ち点を隠さないように、表を詰め、決着のあいだは札の BTN などの印を外して短くする */
-.seat.face.insd .plate .pn{display:none}
-.seat.face.insd .plate{padding-left:7px}
 
 /* ホームとミニゲームの組み直し（12/24）：ホームの下＝遊ぶもの（実戦・練習・ミニゲーム）、真ん中＝自分の記録。ミニゲームは選ぶ画面から入る */
 .playRow{display:flex;gap:10px}
@@ -1176,3 +1167,64 @@ body.shortView{padding-bottom:4px}
 #sdFx.lite .sdWho{transition-duration:.22s;transition-delay:0s} #sdFx.lite .sdTag{transition-duration:.14s}
 #sdFx.lite .sdRay{display:none} #sdFx.lite.done.play .sdRes div{animation:sdIn .16s ease-out both} #sdFx.lite .sdChips{transition-duration:.3s,.2s}
 #sdFx.cut,#sdFx.cut *{transition:none!important;animation:none!important}
+
+/* =========================================================
+   点数の見せ方（12/29）：中継風。顔の下に細い帯を1本、名前と持ち点を横に並べる。顔の上に重なる札はなくす
+   数字は Barlow Condensed（細長い書体。5桁でも場所を取らず、大きくできる。fonts/、ライセンスは OFL）
+   ========================================================= */
+@font-face{font-family:NumC;src:url(fonts/barlow-condensed-700.woff2) format("woff2");font-weight:700;font-display:swap;unicode-range:U+0020-007E}
+.info{position:absolute;z-index:3;white-space:nowrap;display:flex;align-items:baseline;gap:5px;line-height:1.15}
+.info b{font:700 21px/1.1 NumC,"Avenir Next Condensed","Hiragino Sans",sans-serif;font-variant-numeric:tabular-nums;color:#fff}
+.info small{font-size:10.5px;font-weight:600;color:#d3c093}
+.seat.face .info{bottom:-10px;left:50%;transform:translateX(-50%);padding:2px 11px 2px 11px;background:linear-gradient(90deg,#0c0805,#2a1c12);clip-path:polygon(7px 0,100% 0,calc(100% - 7px) 100%,0 100%)}
+.seat.face.sl .info{left:-6px;transform:none}
+.seat.face.sr .info{left:auto;right:-6px;transform:none}
+/* 伏せた手札は、内側の肩の上へ */
+.seat.face .mini:not(.show){bottom:auto;top:-3px;left:auto;right:-17px;transform:none}
+.seat.face.sr .mini:not(.show){right:auto;left:-17px}
+/* 席の名前と行動 */
+.seat .bubble i{font-style:normal;font-weight:600;color:#a8956a;letter-spacing:.02em}
+.seat .bubble i:not(:last-child){margin-right:5px}
+.seat.face .bubble{z-index:5;top:-19px;left:-2px;border:0;padding:2px 9px;border-radius:9px;background:rgba(8,6,4,.88);color:var(--gold2);font-size:11px;font-weight:600;letter-spacing:.04em}
+.seat.face.sr .bubble{left:auto;right:-2px}
+.seat.face.st .bubble{left:-16px}
+.seat.face .bubble.win{background:var(--gold2);color:#1a120b;font-weight:700}
+/* 降りた人は顔だけ沈めて、持ち点は読める濃さで残す */
+.seat.face.folded,.seat.face.out{opacity:1;border-color:rgba(138,106,42,.3);background:#0b0806}
+.seat.face.folded .faceImg{opacity:.38;filter:grayscale(.8)}
+.seat.face.folded .info b{color:#b9b0a0}.seat.face.folded .info small{color:#93866a}
+.seat.face.out .faceImg{opacity:.2;filter:grayscale(1)}
+.seat.face.out .info{opacity:.55}.seat.face.out .info b{font-size:15px;color:#b9b0a0}
+/* 自分：丸をやめて、大きな帯にする */
+.seat.me{width:124px;height:56px;margin:-14px 0 0 -58px;border:0;border-radius:0;background:none;box-shadow:none;padding:0}
+.seat.me::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#0c0805,#30210f);clip-path:polygon(0 0,100% 0,calc(100% - 12px) 100%,0 100%)}
+.seat.me::after{content:"";position:absolute;left:0;right:12px;bottom:-2px;height:2px;background:linear-gradient(90deg,#8a6a2a,#f3dc9a 50%,#8a6a2a)}
+.seat.me.turn,.seat.me.winner,.seat.me.bigwin{box-shadow:none;animation:none}
+.seat.me.turn::after,.seat.me.winner::after{height:3px;bottom:-3px;box-shadow:0 0 14px 3px rgba(255,214,120,.75)}
+.seat.me .info{left:14px;top:5px;flex-direction:column;align-items:flex-start;gap:1px}
+.seat.me .info b{font-size:33px;line-height:1}
+.seat.me .info small{font-size:11px;line-height:1.1}
+.seat.me .bubble:not(.win){top:4px;left:54px;border:0;background:none;padding:0;font-size:11px;line-height:1.2;font-weight:600;color:var(--gold2)}
+.seat.me .bubble.win{top:-24px;left:8px}
+.seat.me.folded{opacity:.6}
+/* 全員が降りて勝ったときの結果も、ポットと同じ見せ方にそろえる */
+.potBox.result{border:0;box-shadow:none;background:radial-gradient(closest-side,rgba(5,16,10,.8),transparent);padding:16px 44px;flex-direction:column;align-items:center;gap:4px;white-space:nowrap}
+.potBox.result .wrow{text-align:center}
+.potBox.result .wrow b{font-size:19px;line-height:1.3}
+.potBox.result .wrow span{font:700 30px/1 NumC,"Avenir Next Condensed",sans-serif;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.8)}
+/* 型の札：手札と重ならないよう、外側の下へ */
+.seat.face .typ{top:auto;bottom:17px;right:auto;left:-6px;transform:none}
+.seat.face.sr .typ{left:auto;right:-6px}
+/* 賭けた額とポット：箱をなくして、数字を大きく */
+.betchip b{font:700 19px/1.05 NumC,"Avenir Next Condensed",sans-serif;background:none;border:0;padding:0 1px;color:#fff3cf;text-shadow:0 1px 3px #000,0 0 8px #000}
+.potBox:not(.result){border:0;box-shadow:none;background:none;padding:0;flex-direction:column;align-items:center;gap:3px}
+.potBox:not(.result)>div{text-align:center}
+.potBox:not(.result) small{letter-spacing:.2em;margin-left:.2em;color:#e2d3a8;text-shadow:0 1px 3px #000}
+.potBox:not(.result) b{font:700 35px/1 NumC,"Avenir Next Condensed",sans-serif;color:#fff;text-shadow:0 2px 6px rgba(0,0,0,.8)}
+.sdGhost .info,.sdGhost .bubble{animation:none}
+/* 縦の短い画面では、ポットのチップの絵を省いて、数字がカードに重ならないようにする */
+@media (max-height:700px){.potBox .piles{display:none}.potBox:not(.result) b{font-size:29px}}
+/* ショーダウンの演出の数字も、同じ書体にそろえる */
+.sdPot{font:700 1.25em/1.2 NumC,"Avenir Next Condensed",sans-serif;color:#fff;padding:3px 14px}
+.sdPot small{font:400 13px/1 -apple-system,"Hiragino Sans",sans-serif}
+.sdRes p b{font:700 26px/1 NumC,"Avenir Next Condensed",sans-serif;color:#fff}

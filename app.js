@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261229144714';
+const APP_VERSION = '20261229152222';
 // iPhone のホーム画面アプリは古い版を覚えていることがあるので、開いたときに新しい版があれば読み直す
 (async () => {
   try {
@@ -720,7 +720,7 @@ function afterHand() {
 }
 function showAfterHand() {
   hideControls();
-  $('msg').textContent = G.street === 4 && hasSdv() ? '' : G.overText;   // ショーダウンの結果は、演出の大きな文字で出す
+  $('msg').textContent = hasSdv() ? '' : G.overText;   // 結果は、真ん中の表示とショーダウンの演出で出す（12/29）
   $('mainBtns').classList.add('hidden');
   $('afterBtns').classList.remove('hidden');
   $('bRebuy').classList.add('hidden');
@@ -2638,13 +2638,13 @@ function render() {
     if (!p.human) {   // 常連は顔の絵。名前と持ち点は、丸の上の札に出す
       html += `<div class="${cls} face ${k === 1 || k === 2 ? 'sl' : k > 3 ? 'sr' : 'st'}" data-who="${p.who}" style="left:${x}%;top:${y}%">
       <div class="faceImg">${faceOf(p.who)}</div>
-      ${won(p) ? `<div class="bubble win a-pop" style="${anim(`w${hn}-${i}`, 250, 200) || ''}">${sd && p.sdr === 'tie' ? '引き分け' : '勝ち'} ＋${fmtC(p.win)}</div>` : sd && p.sdr === 'lose' ? `<div class="bubble lose">負け</div>` : actTag(p, i, p.last && anim(`u${hn}-${i}-${p.actN}-${p.last}`, 0, 200) || 'animation:none')}
+      ${won(p) ? `<div class="bubble win a-pop" style="${anim(`w${hn}-${i}`, 250, 200) || 'animation:none'}">${sd && p.sdr === 'tie' ? '引き分け' : '勝ち'}</div>` : sd && p.sdr === 'lose' ? `<div class="bubble lose">負け</div>` : actTag(p, i, p.last && anim(`u${hn}-${i}-${p.actN}-${p.last}`, 0, 200) || 'animation:none')}
       ${infoTag(p.name, stackNum(p, i))}${eqTag(i)}
       ${G.showType ? `<div class="typ">${p.type === '仙人' ? '？' : p.type}</div>` : ''}
       ${mini}${muck}</div>`;
     } else
     html += `<div class="${cls}" style="left:${x}%;top:${y}%">
-      ${won(p) ? `<div class="bubble win a-pop" style="${anim(`w${hn}-${i}`, 250, 200) || ''}">${sd && p.sdr === 'tie' ? '引き分け' : '勝ち'} ＋${fmtC(p.win)}</div>` : sd && p.sdr === 'lose' ? `<div class="bubble lose">負け</div>` : actTag(p, i, p.last && anim(`u${hn}-${i}-${p.actN}-${p.last}`, 0, 200) || 'animation:none')}
+      ${won(p) ? `<div class="bubble win a-pop" style="${anim(`w${hn}-${i}`, 250, 200) || 'animation:none'}">${sd && p.sdr === 'tie' ? '引き分け' : '勝ち'}</div>` : sd && p.sdr === 'lose' ? `<div class="bubble lose">負け</div>` : actTag(p, i, p.last && anim(`u${hn}-${i}-${p.actN}-${p.last}`, 0, 200) || 'animation:none')}
       ${infoTag('あなた', stackNum(p, i))}${eqTag(i)}${p.human && G.champFx ? CROWN_SVG : ''}
       ${!p.human && G.showType ? `<div class="typ">${p.type}</div>` : ''}
       ${mini}${muck}</div>`;
@@ -2654,8 +2654,10 @@ function render() {
   const cp = collectedPot();
   const winners = G.handOver ? G.players.filter(p => p.win > 0) : [];
   if (winners.length) {
+    // 全員が降りて決まったとき（12/29）：額はポットの額ではなく、自分の持ち点が実際に増減した額。ショーダウンの大きな文字と意味をそろえる
+    const net = G.players[ME].stack - G.hist.hero.start;
     const rows = winners.map(w => `<div class="wrow"><b>${w.human ? 'あなた' : w.name}の勝ち</b>` +
-      `<span>${w.res && G.street === 4 ? handNameOf(w.res) + '　' : ''}＋${fmtC(w.win)}</span></div>`).join('');
+      (w.human ? `<span>＋${fmtC(net)}</span>` : net ? `<small>あなた −${fmtC(-net)}</small>` : '') + '</div>').join('');
     html += `<div class="potBox result">${chipStack(winners.reduce((a, w) => a + w.win, 0), true)}<div>${rows}</div></div>`;
   } else {
     html += `<div class="potBox">${cp > 0 ? chipStack(cp, true) : ''}<div><small>ポット</small><b>${fmtC(potTotal())}</b></div></div>`;

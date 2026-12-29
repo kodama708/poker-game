@@ -1233,3 +1233,9 @@ body.shortView{padding-bottom:4px}
 .sdPot{font:700 1.25em/1.2 NumC,"Avenir Next Condensed",sans-serif;color:#fff;padding:3px 14px}
 .sdPot small{font:400 13px/1 -apple-system,"Hiragino Sans",sans-serif}
 .sdRes p b{font:700 26px/1 NumC,"Avenir Next Condensed",sans-serif;color:#fff}
+/* 練習モードの採点（12/29）：ハンドが終わったあとに、場面ごとの印を1行で。押すと詳しい数字 */
+#game #score .srow .gMark{display:inline-flex;align-items:center;gap:3px;font-size:12px;color:#d3c093;white-space:nowrap}
+#game #score .gMark .mark{font-size:17px;line-height:1}
+#game #score .gLine{display:flex;align-items:flex-start;gap:8px;width:100%;line-height:1.4}
+#game #score .gLine .tag{flex:none}
+#game #bottom:has(#afterBtns:not(.hidden)) #score.open{bottom:100%;max-height:260px}   /* 開いても「次のハンド」に重ならないようにする */

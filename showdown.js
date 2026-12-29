@@ -1,11 +1,12 @@
 // ショーダウンの演出（12/29）：ディーラーの視点に切り替わり、カードが同時にめくれ、勝ち負けが大きく出る
 // 見た目だけを受け持つ。勝敗・持ち点・記録は app.js の showdown() / endHand() が先に決め、ここはその結果を見せるだけ
 // 卓（#table）の上に #sdFx を重ねる。render() は卓を毎回見比べて直すが、#sdFx には触らず、sdvSync() で変わった所だけ足す
-// 流れ：ふつう＝切替→ため→めくる→見比べる→決着／オールイン＝手札を開く所から先に入り（open）、残りの場札もこの視点でめくる
+// 流れ：ふつう＝切替→ため（周りが暗くなり、伏せたカードがゆっくり浮く）→めくる→見比べる→決着／オールイン＝手札を開く所から先に入り（open）、残りの場札もこの視点でめくる
 
 // ===== 調整する数字（ミリ秒）=====
-const SDV_FULL = [['move', 500], ['hold', 300], ['flip', 400], ['look', 800], ['end', 1000]];   // 本格：3秒
-const SDV_LITE = [['move', 320], ['flip', 260], ['look', 370], ['end', 550]];                   // 簡単：1.5秒
+// ため（hold）：切り替わりを目で追っている間にめくれてしまい、ドキドキしないので長くした（12/29。本格 0.3→1.0秒、簡単 なし→0.3秒）
+const SDV_FULL = [['move', 500], ['hold', 1000], ['flip', 700], ['look', 800], ['end', 1000]];   // 本格：4.0秒
+const SDV_LITE = [['move', 320], ['hold', 300], ['flip', 400], ['look', 370], ['end', 550]];      // 簡単：1.9秒
 const SDV_LOOK3 = 300;       // 3人以上のとき、見比べる間を延ばす分（簡単では半分）
 const SDV_BIG = 0.3;         // 自分の持ち点のこの割合以上を賭けていたら本格。オールインがあれば額によらず本格。自分が降りていれば、いつも簡単
 const SDV_AFTER_SKIP = 400;  // 飛ばした直後の2度押しで「次のハンド」まで押さないように待つ
@@ -38,6 +39,7 @@ function sdvOpen() {
   const el = SDV.el = $('sdFx'), box = $('table').getBoundingClientRect(), felt = document.querySelector('#table .feltImg').getBoundingClientRect();
   Object.assign(SDV, { on: true, ps: sdvOrder(), full: sdvIsFull(), phase: 'table', skip: false, done: null });
   SDV.tok++;
+  el.style.setProperty('--flip', (SDV.full ? SDV_FULL : SDV_LITE).find(s => s[0] === 'flip')[1] + 'ms');   // めくる動きの長さを、段階の長さにそろえる
   el.className = 'cut' + (SDV.full ? '' : ' lite');
   const o = { x: box.left - 6, y: box.top - 2 };   // #sdFx は卓の余白（上2・横6・下4）まで広げてある
   const at = (n) => { const r = n && n.getBoundingClientRect(); return r && r.width ? { x: r.left + r.width / 2 - o.x, y: r.top + r.height / 2 - o.y, w: n.offsetWidth } : null; };
@@ -50,7 +52,7 @@ function sdvOpen() {
     ${SDV.ps.map(p => p.human ? '<div class="sdWho me"><div class="pic">あなた</div></div>' : `<div class="sdWho" data-who="${p.who}"><div class="pic">${faceOf(p.who)}</div><b>${p.name}</b></div>`).join('')}
     <div class="sdPot"><small>ポット</small>${fmtC(sdvPot())}</div>
     <div class="sdChips">${chipStack(sdvPot(), true)}</div>
-    ${[0, 1, 2, 3, 4].map(() => '<div class="sdSlot"></div>').join('')}<div class="sdCards"></div>
+    ${[0, 1, 2, 3, 4].map(() => '<div class="sdSlot"></div>').join('')}<div class="sdHush"></div><div class="sdCards"></div>
     ${SDV.ps.map(() => '<div class="sdTag"></div>').join('')}${SDV.ps.map(() => '<div class="sdSide"></div>').join('')}
     <div class="sdRes"><div></div><p></p></div>`;
   G.board.forEach((c, i) => sdvAddCard(c, 'b', i, false));
@@ -85,8 +87,8 @@ function sdvLayout() {
     return { x, y, z: hz, wx: x, wy: Y(deep ? 17 : m === 2 ? 20 : 21), wz: Math.min((m === 2 ? 25 : 21) * u, gap * .78 * u, H * (deep ? .14 : .17)), tx: x, ty, tw: gap * .8, sy: ty + 6.6 * u };
   });
   all('.sdWho').forEach((e, i) => { const s = spots[i]; put(e, s.wx, s.wy, { width: s.wz + 'px', height: s.wz + 'px', fontSize: Math.max(11, s.wz * .2) + 'px' }); });
-  all('.sdTag').forEach((e, i) => { const s = spots[i], len = Math.max(4, e.textContent.length);
-    put(e, s.tx, s.ty, { fontSize: Math.max(10, Math.min(m === 2 ? 4.9 * u : 4.3 * u, s.tw * u / len)) + 'px', padding: m === 2 && !deep ? '' : '3px 8px' }); });
+  all('.sdTag').forEach((e, i) => { const s = spots[i], len = Math.max(4, ...e.textContent.split('\n').map(t => t.length));
+    put(e, s.tx, s.ty + (e.textContent.includes('\n') ? 2.9 * u : 0), { fontSize: Math.max(10, Math.min(m === 2 ? 4.9 * u : 4.3 * u, s.tw * u / len)) + 'px', padding: m === 2 && !deep ? '' : '3px 8px' }); });
   all('.sdSide').forEach((e, i) => put(e, spots[i].tx, spots[i].sy));
   if (mi >= 0) { const s = spots[mi]; put(q('.sdMat'), s.x, s.y, { width: 47 * s.z / .98 * u + 'px', height: ch * s.z * 1.15 + 'px' }); }
   // カード：いちばん大きいときの大きさで作って縮める（拡大するとぼやけるため）
@@ -97,7 +99,7 @@ function sdvLayout() {
       if (far || !b) { x = cx + (i - 2) * 19.4 * u; y = Y(70.5); z = .9; rx = 16; } else { x = b.x; y = b.y; z = b.w / cw; }
     } else {
       const s = spots[i >> 1], j = i & 1, b = B.hands[i >> 1][j];
-      if (far || !b) { x = s.x + (j - .5) * 22.2 * s.z * u; y = s.y; z = s.z; rx = 20; if (SDV.phase === 'flip') y -= 2.5 * u; }
+      if (far || !b) { x = s.x + (j - .5) * 22.2 * s.z * u; y = s.y; z = s.z; rx = 20; if ((SDV.phase === 'hold' && e.classList.contains('down')) || SDV.phase === 'flip') { y -= 2.5 * u; z *= 1.07; } }
       else { x = b.x; y = b.y; z = b.w / cw; rz = SDV.ps[i >> 1].human ? (j ? 5 : -6) : (j ? 6 : -6); }
     }
     if (end && e.classList.contains('hit')) { y -= 2.6 * u; z *= 1.05; rx = 0; }
@@ -122,7 +124,7 @@ function sdvLayout() {
 // ---------- 進める ----------
 function sdvPhase(p) {
   SDV.phase = p; const c = SDV.el.classList;
-  c.toggle('far', p !== 'table'); c.toggle('flip', p === 'flip'); c.toggle('named', p === 'look' || p === 'end'); c.toggle('done', p === 'end');
+  c.toggle('far', p !== 'table'); c.toggle('hold', p === 'hold'); c.toggle('flip', p === 'flip'); c.toggle('named', p === 'look' || p === 'end'); c.toggle('done', p === 'end');
   const down = p === 'move' || p === 'hold';   // 本格では、自分のカードも一度伏せて、全員同時にめくる
   SDV.el.querySelectorAll('.sdC.h').forEach(e => { if (!SDV.ps[e.dataset.i >> 1].human || SDV.full) e.classList.toggle('down', down); });
   sdvLayout();
@@ -191,10 +193,20 @@ function sdvFinish(then) {
 // 役の名前・勝った5枚・自分の結果を書き込む（見えるのは、その段階になってから）
 function sdvFill() {
   const el = SDV.el, q = (s) => el.querySelector(s), top = SDV.ps.filter(p => p.sdr !== 'lose'), me = G.players[ME], inIt = !me.folded;
-  const hit = new Set(top.flatMap(p => bestFive(p.cards.concat(G.board)).map(ck)));
+  // 光らせるのは、勝った人の役を作っているカードだけ（hit）。残りの、比べるときに使うカードは少し落ち着かせる（kick）
+  const info = new Map(SDV.ps.map(p => [p, handDetail(p)])), hit = new Set(), used = new Set();
+  // 役の名前まで同じなら、差がついた数字も出す（例：9のワンペア＋A と 9のワンペア＋K）
+  const w0 = info.get(top[0]), same = (d) => d.a + d.b === w0.a + w0.b;
+  SDV.ps.filter(p => p.sdr === 'lose' && same(info.get(p))).sort((a, b) => a.res.v - b.res.v).forEach(p => {
+    const d = info.get(p), i = d.order.findIndex((r, j) => r !== w0.order[j]); if (i < 0) return;
+    d.plus = '＋' + rankName(d.order[i]); top.forEach(t => { const x = info.get(t); x.plus = '＋' + rankName(x.order[i]); x.key = x.order[i]; });
+  });
+  top.forEach(p => { const d = info.get(p); d.five.forEach(c => used.add(ck(c))); d.core.concat(d.five.filter(c => c.r === d.key)).forEach(c => hit.add(ck(c))); });
+  const mi = SDV.ps.indexOf(me), narrow = SDV.ps.length - (SDV.ps.length > 3 && mi >= 0 ? 1 : 0) >= 4;   // 横に4人以上並ぶときは、名前を2行にする
+  const label = (p, i) => { const d = info.get(p); return d.a + (narrow && i !== mi && d.a ? '\n' : '') + d.b + (d.plus || ''); };
   el.classList.remove('eq');
-  el.querySelectorAll('.sdC').forEach(e => { const own = e.classList.contains('h') ? SDV.ps[e.dataset.i >> 1].sdr !== 'lose' : true, h = own && hit.has(+e.dataset.ck); e.classList.toggle('hit', h); e.classList.toggle('miss', !h); });
-  el.querySelectorAll('.sdWho,.sdTag').forEach((e, i) => { const p = SDV.ps[i % SDV.ps.length], w = p.sdr !== 'lose'; e.classList.remove('lead', 'swap'); e.classList.toggle('win', w); e.classList.toggle('lose', !w); if (e.classList.contains('sdTag')) e.textContent = handNameOf(p.res); });
+  el.querySelectorAll('.sdC').forEach(e => { const own = e.classList.contains('h') ? SDV.ps[e.dataset.i >> 1].sdr !== 'lose' : true, h = own && hit.has(+e.dataset.ck); const k = own && !h && used.has(+e.dataset.ck); e.classList.toggle('hit', h); e.classList.toggle('kick', k); e.classList.toggle('miss', !h && !k); });
+  el.querySelectorAll('.sdWho,.sdTag').forEach((e, i) => { const p = SDV.ps[i % SDV.ps.length], w = p.sdr !== 'lose'; e.classList.remove('lead', 'swap'); e.classList.toggle('win', w); e.classList.toggle('lose', !w); if (e.classList.contains('sdTag')) e.textContent = label(p, i % SDV.ps.length); });
   el.querySelectorAll('.sdSide').forEach((e, i) => { const p = SDV.ps[i]; e.textContent = p.sdr === 'lose' && p.win > 0 ? '別ポット ＋' + fmtC(p.win) : ''; });
   // 引き分けは、勝った人数だけチップの山を用意する
   const chips = q('.sdChips'); chips.innerHTML = chipStack(top[0].win || sdvPot(), true);

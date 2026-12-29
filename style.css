@@ -1118,7 +1118,7 @@ body.shortView{padding-bottom:4px}
 .sdWho.me .pic{border-color:var(--gold2);background:radial-gradient(circle at 35% 30%,#4a3520,#140d08 75%)}
 .sdWho b{position:absolute;left:50%;bottom:-10px;transform:translateX(-50%);white-space:nowrap;font-size:max(12px,.85em);line-height:1.4;background:#0e0a07;border:1px solid #8a6a2a;border-radius:13px;padding:1px 10px}
 #sdFx.done .sdWho.win .pic{border-color:var(--gold2);box-shadow:0 0 0 3px rgba(243,220,154,.33),0 0 34px rgba(243,220,154,.8)}
-#sdFx.done .sdWho.lose{filter:grayscale(1) brightness(.45)}
+#sdFx.done .sdWho.lose{filter:grayscale(.35) brightness(.75)}   /* 負けた側も、カードと役が読める明るさで残す（12/29） */
 .sdMat{position:absolute;border-radius:16px;border:2px solid var(--gold2);background:rgba(243,220,154,.08);box-shadow:0 0 18px rgba(243,220,154,.27);opacity:0;transform:translate(-50%,-50%) perspective(700px) rotateX(20deg);transition:opacity .25s .25s}
 #sdFx.far .sdMat{opacity:1} #sdFx.done.isLose .sdMat{opacity:.3}
 .sdSlot{position:absolute;transform:translate(-50%,-50%) perspective(700px) rotateX(16deg);border:1.5px dashed rgba(243,220,154,.25);border-radius:7px;opacity:0;transition:opacity .3s .3s}
@@ -1127,7 +1127,7 @@ body.shortView{padding-bottom:4px}
 .sdC{position:absolute;left:0;top:0;-webkit-transform-style:preserve-3d;transform-style:preserve-3d;transition:transform .5s cubic-bezier(.55,.05,.2,1),filter .3s}
 .sdC .in{position:absolute;inset:0;-webkit-transform-style:preserve-3d;transform-style:preserve-3d;transition:transform .3s ease-in-out}
 .sdC.down .in{transform:rotateY(180deg)}
-#sdFx.flip .sdC.h .in{transition:transform .4s cubic-bezier(.35,0,.2,1)}
+#sdFx.flip .sdC.h .in{transition:transform var(--flip,.7s) cubic-bezier(.45,.05,.55,.95)}   /* 真ん中で急に速くならない、なめらかな回り方（12/29） */
 .sdC .sdF,.sdC .sdB{position:absolute;inset:0;display:block;min-height:0;padding:0;border:0;background:none;box-shadow:none;-webkit-backface-visibility:hidden;backface-visibility:hidden}
 .sdC .sdB{transform:rotateY(180deg)}
 /* 伏せたカードの数字とマークが、裏から透けないようにする（12/29）。iPhone（Safari）では、中の z-index つきの文字が表の面から外へ出て、「裏を向いたら隠す」が効かなかった。
@@ -1135,14 +1135,22 @@ body.shortView{padding-bottom:4px}
 .sdC .sdF,.sdC .sdB{isolation:isolate}
 .sdC.down .sdF{visibility:hidden;transition:visibility 0s .15s}
 #sdFx .sdC .card{width:100%;height:100%;font-size:var(--n);border-radius:7px;box-shadow:0 5px 12px rgba(0,0,0,.55)}
-#sdFx.done .sdC.hit .sdF .card{box-shadow:0 0 0 3px var(--gold2),0 0 22px rgba(243,220,154,.8)}
-#sdFx.done .sdC.miss{filter:brightness(.38) saturate(.6)}
+#sdFx.done .sdC.hit .sdF .card{box-shadow:0 0 0 4px #ffd45e,0 0 26px rgba(255,212,94,.95)}
+#sdFx.done .sdC.miss{filter:brightness(.55) saturate(.7)}
+#sdFx.done .sdC.kick,#sdFx.done .sdC.h.miss{filter:brightness(.8) saturate(.85)}
+/* ため（12/29）：周りを暗くして、伏せたカードだけをゆっくり浮かせる */
+.sdHush{position:absolute;inset:0;opacity:0;pointer-events:none;transition:opacity .22s;background:radial-gradient(85% 30% at 50% 40%,transparent 35%,rgba(3,2,1,.78) 100%)}
+#sdFx.hold .sdHush{opacity:1;transition:opacity .7s ease-out}
+#sdFx.hold .sdC.b{filter:brightness(.45);transition:transform .5s cubic-bezier(.55,.05,.2,1),filter .6s}
+#sdFx.hold .sdC.h.down{transition:transform .95s cubic-bezier(.35,0,.3,1),filter .3s}
+.sdC .sdB::after{content:"";position:absolute;inset:0;border-radius:7px;opacity:0;transition:opacity .2s;box-shadow:0 0 0 1.5px rgba(255,212,94,.8),0 0 22px 3px rgba(255,212,94,.65),0 16px 26px rgba(0,0,0,.6)}
+#sdFx.hold .sdC.h.down .sdB::after{opacity:1;transition:opacity .9s ease-in}
 .sdC.lift{animation:sdLift .97s ease-in-out both}
 @keyframes sdLift{0%,100%{translate:0 0}40%{translate:0 -8px;filter:drop-shadow(0 0 8px rgba(243,220,154,.9))}60%{translate:0 -8px}}
-.sdTag{position:absolute;opacity:0;transform:translate(-50%,-50%) scale(1.5);white-space:nowrap;font-weight:800;line-height:1.4;color:#fff;background:rgba(14,10,7,.92);border:1px solid #8a6a2a;border-radius:20px;padding:4px 16px;transition:opacity .18s,transform .22s cubic-bezier(.2,.9,.3,1.2)}
+.sdTag{position:absolute;opacity:0;transform:translate(-50%,-50%) scale(1.5);white-space:pre;text-align:center;font-weight:800;line-height:1.4;color:#fff;background:rgba(14,10,7,.92);border:1px solid #8a6a2a;border-radius:20px;padding:4px 16px;transition:opacity .18s,transform .22s cubic-bezier(.2,.9,.3,1.2)}
 #sdFx.named .sdTag,#sdFx.eq .sdTag{opacity:1;transform:translate(-50%,-50%)}
 #sdFx.eq .sdTag.lead,#sdFx.done .sdTag.win{background:var(--gold2);color:#1a120b;border-color:var(--gold2)}
-#sdFx.done .sdTag.lose{opacity:.5}
+#sdFx.done .sdTag.lose{opacity:.95}
 .sdTag.swap{animation:sdSwap .7s ease-out}
 @keyframes sdSwap{0%{scale:1.6;box-shadow:0 0 0 0 rgba(255,236,170,.9)}60%{scale:.95}100%{scale:1;box-shadow:0 0 0 12px rgba(255,236,170,0)}}
 .sdSide{position:absolute;transform:translate(-50%,-50%);opacity:0;white-space:nowrap;font-size:13px;font-weight:700;color:var(--gold2);transition:opacity .25s .2s}
@@ -1167,7 +1175,7 @@ body.shortView{padding-bottom:4px}
 .sdSp{position:absolute;width:5px;height:5px;border-radius:50%;background:#ffe49a;box-shadow:0 0 8px #ffcf5a;pointer-events:none}
 /* 簡単な演出：台は回さず、すっと切り替える */
 #sdFx.lite .sdPlane{transition:none} #sdFx.lite.play.far .sdPlane{animation:sdIn .3s ease-out both}
-#sdFx.lite .sdC{transition-duration:.32s,.2s} #sdFx.lite.flip .sdC.h .in{transition-duration:.26s}
+#sdFx.lite .sdC{transition-duration:.32s,.2s} #sdFx.lite.hold .sdHush{opacity:.6;transition-duration:.25s} #sdFx.lite.hold .sdC.h.down{transition-duration:.3s,.2s} #sdFx.lite.hold .sdC.b{filter:brightness(.7);transition-duration:.32s,.25s} #sdFx.lite.hold .sdC.h.down .sdB::after{transition-duration:.25s}
 #sdFx.lite .sdWho{transition-duration:.22s;transition-delay:0s} #sdFx.lite .sdTag{transition-duration:.14s}
 #sdFx.lite .sdRay{display:none} #sdFx.lite.done.play .sdRes div{animation:sdIn .16s ease-out both} #sdFx.lite .sdChips{transition-duration:.3s,.2s}
 #sdFx.cut,#sdFx.cut *{transition:none!important;animation:none!important}

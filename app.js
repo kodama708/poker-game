@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261229225051';
+const APP_VERSION = '20261229231735';
 // iPhone のホーム画面アプリは古い版を覚えていることがあるので、開いたときに新しい版があれば読み直す
 (async () => {
   try {
@@ -212,6 +212,22 @@ function eval7(cards) {
 // 画面に出す役の名前。A まで続くストレートフラッシュは「ロイヤルフラッシュ」（強さの計算と記録の名前は今までどおりストレートフラッシュ）
 const isRoyal = (res) => res.cat === 8 && res.v === score(8, [14]);
 const handNameOf = (res) => isRoyal(res) ? 'ロイヤルフラッシュ' : HAND_NAMES[res.cat];
+
+// ショーダウンで見せる、くわしい役の名前と、役を作っているカード（12/29）。「ワンペア」どうしでも、どちらが強いか分かるようにする
+// a＋b が名前（狭いときは2行に分ける）、core＝光らせるカード、order＝比べる順に並べた数字
+const rankName = (r) => RANKS[r - 2] === 'T' ? '10' : RANKS[r - 2];
+function handDetail(p) {
+  const five = bestFive(p.cards.concat(G.board)), cnt = {}; five.forEach(c => { cnt[c.r] = (cnt[c.r] || 0) + 1; });
+  const order = Object.keys(cnt).map(Number).sort((x, y) => cnt[y] - cnt[x] || y - x), [x, y] = order, cat = p.res.cat, name = handNameOf(p.res);
+  const wheel = (cat === 4 || cat === 8) && x === 14 && y === 5;   // A・2・3・4・5 は「5まで」
+  const of = (...rs) => five.filter(c => rs.includes(c.r));
+  if (cat === 0) return { five, order, a: name, b: `（${rankName(x)}）`, core: of(x) };
+  if (cat === 1 || cat === 3 || cat === 7) return { five, order, a: rankName(x) + 'の', b: name, core: of(x) };
+  if (cat === 2 || cat === 6) return { five, order, a: `${rankName(x)}と${rankName(y)}の`, b: name, core: of(x, y) };
+  if (cat === 4 || (cat === 8 && !isRoyal(p.res))) return { five, order: [wheel ? 5 : x], a: name, b: `（${rankName(wheel ? 5 : x)}まで）`, core: five };
+  if (cat === 5) return { five, order, a: name, b: `（${rankName(x)}）`, core: five };
+  return { five, order, a: '', b: name, core: five };
+}
 
 // 7枚の中から、役に使う5枚を探す（勝ち役のカードを光らせるため）
 // ショーダウンで、選んだ人の役に使った5枚を光らせる

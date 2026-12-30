@@ -28,6 +28,14 @@ function sdvIsFull() {
   return Math.min(me.total, t[1]) >= G.hist.hero.start * SDV_BIG;
 }
 // 役の札の文字。数字（A・K・10 など）だけ、明朝体で大きくする（12/30）
+// 札の幅に入らない長い名前は、切りのいい所で2行にする（12/31。「ストレートフラッシュ（5まで）」などが隣と重なっていた）
+function sdvSplit(t, i) {
+  const n = SDV.ps.length, mi = SDV.ps.findIndex(p => p.human), deep = n > 3, m = deep && mi >= 0 ? n - 1 : n;
+  if (t.includes('\n') || (deep && i === mi)) return t;
+  const el = SDV.el, u = Math.min(el.clientWidth, el.clientHeight * .62) / 100, w = (m === 2 ? 49 : Math.min(32.6, 98 / m)) * (m < 4 ? .74 : .8) * u - (m > 3 ? 14 : 22);
+  if (w / t.length >= 11) return t;
+  return t.includes('（') ? t.replace('（', '\n（') : t.includes('の') ? t.replace('の', 'の\n') : t.replace(/(.)フラッシュ$/, '$1\nフラッシュ');
+}
 const sdvTagSet = (t, txt) => { t.innerHTML = txt.replace(/10|[2-9AKQJ]/g, '<i>$&</i>'); };
 // 並び（左から）：2人＝自分が左、3人＝自分が真ん中、4人以上＝相手が奥・自分は手前（いちばん後ろに入れる）
 function sdvOrder() {
@@ -50,12 +58,12 @@ function sdvOpen() {
   SDV.base = { felt: { x: felt.left + felt.width / 2 - o.x, y: felt.top + felt.height / 2 - o.y, w: felt.width, h: felt.height },
     board: [...document.querySelectorAll('#board .card')].map(at),
     hands: SDV.ps.map(p => p.human ? [...document.querySelectorAll('#myHand .card')].map(at) : [...document.querySelectorAll(`#seats .seat[data-who="${p.who}"] .mini .card`)].map(at)) };
-  el.innerHTML = `<div class="sdRoom"><div class="sdPlane"><div class="feltImg"><i class="t"></i><i class="m"></i><i class="b"></i></div><div class="feltEm"></div></div></div>
+  el.innerHTML = `${isTilt() ? '<div class="tlBg"></div>' : ''}<div class="sdRoom"><div class="sdPlane"><div class="feltImg"><i class="t"></i><i class="m"></i><i class="b"></i></div><div class="feltEm"></div></div></div>
     <div class="sdGhost">${$('seats').innerHTML}</div><div class="sdDark"></div><div class="sdRay"></div>
     ${SDV.ps.some(p => p.human) ? '<div class="sdMat"></div>' : ''}
     ${SDV.ps.map(p => p.human ? '<div class="sdWho me"><div class="pic">あなた</div><b><i class="pct"></i></b></div>' : `<div class="sdWho" data-who="${p.who}"><div class="pic">${faceOf(p.who)}</div><b>${p.name}<i class="pct"></i></b></div>`).join('')}
     <div class="sdPot"><small>ポット</small>${fmtC(sdvPot())}</div>
-    <div class="sdChips">${chipStack(sdvPot(), true)}</div>
+    <div class="sdChips">${isTilt() ? pot3(sdvPot()) : chipStack(sdvPot(), true)}</div>
     ${[0, 1, 2, 3, 4].map(() => '<div class="sdSlot"></div>').join('')}<div class="sdHush"></div><div class="sdCards"></div>
     ${SDV.ps.map(() => '<div class="sdTag"></div>').join('')}${SDV.ps.map(() => '<div class="sdSide"></div>').join('')}
     <div class="sdRes"><div></div><p></p></div>`;
@@ -81,14 +89,14 @@ function sdvLayout() {
   // 台：真上から見た形を、横に回して奥へ倒す
   const f = B.felt, pl = q('.sdPlane');
   put(pl, f.x - f.w / 2, f.y - f.h / 2, { width: f.w + 'px', height: f.h + 'px',
-    transform: far ? `translate3d(${W / 2 - f.x}px,${H * .655 - f.y}px,0) rotateX(50deg) rotateZ(90deg) scale(${H * 1.34 / f.w},${W * 1.5 / f.h})` : 'translate3d(0px,0px,0) rotateX(0deg) rotateZ(0deg) scale(1,1)' });
+    transform: far ? `translate3d(${W / 2 - f.x}px,${H * .655 - f.y}px,0) rotateX(50deg) rotateZ(90deg) scale(${H * 1.34 / f.w},${W * 1.5 / f.h})` : isTilt() ? 'translate3d(0px,0px,0) rotateX(42deg) rotateZ(0deg) scale(1.25,1.7)' : 'translate3d(0px,0px,0) rotateX(0deg) rotateZ(0deg) scale(1,1)' });
   const cw = 21 * u, ch = cw * 1.4;
   // 人ごとの場所。奥の列（row）の人数で、列の間隔とカードの大きさが決まる
   const deep = n > 3, m = deep && mi >= 0 ? n - 1 : n, gap = m === 2 ? 49 : Math.min(32.6, 98 / m), hz = m === 2 ? .98 : gap / 32.6 * .7;
   const spots = SDV.ps.map((p, i) => {
     if (deep && i === mi) return { x: cx, y: Y(53.5), z: .62, wx: cx - 28 * u, wy: Y(53.5), wz: 15 * u, tx: cx + 28 * u, ty: Y(53.5), tw: 26, sy: Y(53.5) + 6 * u };
     const x = cx + (i - (m - 1) / 2) * gap * u, y = Y(deep ? 34.5 : 41), ty = y + ch * hz * .61;
-    return { x, y, z: hz, wx: x, wy: Y(deep ? 17 : m === 2 ? 20 : 21), wz: Math.min((m === 2 ? 25 : 21) * u, gap * .78 * u, H * (deep ? .14 : .17)), tx: x, ty, tw: gap * .8, sy: ty + 6.6 * u };
+    return { x, y, z: hz, wx: x, wy: Y(deep ? 17 : m === 2 ? 20 : 21), wz: Math.min((m === 2 ? 25 : 21) * u, gap * .78 * u, H * (deep ? .14 : .17)), tx: x, ty, tw: gap * (m < 4 ? .74 : .8), sy: ty + 6.6 * u };
   });
   all('.sdWho').forEach((e, i) => { const s = spots[i]; put(e, s.wx, s.wy, { width: s.wz + 'px', height: s.wz + 'px', fontSize: Math.max(11, s.wz * .2) + 'px' }); });
   all('.sdTag').forEach((e, i) => { const s = spots[i], len = Math.max(4, ...e.textContent.split('\n').map(t => t.length));
@@ -176,7 +184,7 @@ function sdvSync() {
   const top = Math.max(...eq.map(e => e.eq)), who = el.querySelectorAll('.sdWho'), two = sdvNarrow();
   el.querySelectorAll('.sdTag').forEach((t, i) => {
     const p = SDV.ps[i], e = eq.find(x => x.id === p.id); if (!e) return;
-    const lead = e.eq === top, was = t.classList.contains('lead'), w = handWord(p.cards.concat(G.board)), txt = w[0] + (two && !p.human && w[0] ? '\n' : '') + w[1], old = t.textContent;
+    const lead = e.eq === top, was = t.classList.contains('lead'), w = handWord(p.cards.concat(G.board)), txt = sdvSplit(w[0] + (two && !p.human && w[0] ? '\n' : '') + w[1], i), old = t.textContent;
     sdvTagSet(t, txt); t.classList.toggle('lead', lead); who[i].classList.toggle('lead', lead);
     who[i].querySelector('.pct').innerHTML = Math.round(e.eq * 100) + '<small>%</small>';
     // 役が変わった人と、逆転して先頭になった人の札を光らせる
@@ -212,14 +220,14 @@ function sdvFill() {
   });
   top.forEach(p => { const d = info.get(p); d.five.forEach(c => used.add(ck(c))); d.core.concat(d.five.filter(c => c.r === d.key)).forEach(c => hit.add(ck(c))); });
   const mi = SDV.ps.indexOf(me), narrow = sdvNarrow();
-  const label = (p, i) => { const d = info.get(p); return d.a + (narrow && i !== mi && d.a ? '\n' : '') + d.b + (d.plus || ''); };
+  const label = (p, i) => { const d = info.get(p); return sdvSplit(d.a + (narrow && i !== mi && d.a ? '\n' : '') + d.b + (d.plus || ''), i); };
   el.classList.remove('eq');
   el.querySelectorAll('.sdC').forEach(e => { const own = e.classList.contains('h') ? SDV.ps[e.dataset.i >> 1].sdr !== 'lose' : true, h = own && hit.has(+e.dataset.ck); const k = own && !h && used.has(+e.dataset.ck); e.classList.toggle('hit', h); e.classList.toggle('kick', k); e.classList.toggle('miss', !h && !k); });
   el.querySelectorAll('.sdWho,.sdTag').forEach((e, i) => { const p = SDV.ps[i % SDV.ps.length], w = p.sdr !== 'lose'; e.classList.remove('lead', 'swap'); e.classList.toggle('win', w); e.classList.toggle('lose', !w); if (e.classList.contains('sdTag')) sdvTagSet(e, label(p, i % SDV.ps.length)); });
   el.querySelectorAll('.sdSide').forEach((e, i) => { const p = SDV.ps[i]; e.textContent = p.sdr === 'lose' && p.win > 0 ? '別ポット ＋' + fmtC(p.win) : ''; });
   // 引き分けは、勝った人数だけチップの山を用意する
-  const chips = q('.sdChips'); chips.innerHTML = chipStack(top[0].win || sdvPot(), true);
-  top.slice(1).forEach(p => { const d = document.createElement('div'); d.className = 'sdChips'; d.innerHTML = chipStack(p.win, true); chips.after(d); });
+  const chips = q('.sdChips'); const pile = (c) => isTilt() ? pot3(c) : chipStack(c, true); chips.innerHTML = pile(top[0].win || sdvPot());
+  top.slice(1).forEach(p => { const d = document.createElement('div'); d.className = 'sdChips'; d.innerHTML = pile(p.win); chips.after(d); });
   // 大きな文字は自分の結果だけ。額は「持ち点が実際に増減した額」（ポットの額ではない）
   const net = me.stack - G.hist.hero.start, sg = (v) => (v > 0 ? '＋' : v < 0 ? '−' : '±') + fmtC(Math.abs(v));
   let cls, txt;

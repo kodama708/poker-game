@@ -1262,3 +1262,153 @@ body.shortView{padding-bottom:4px}
 #game #score .gLine{display:flex;align-items:flex-start;gap:8px;width:100%;line-height:1.4}
 #game #score .gLine .tag{flex:none}
 #game #bottom:has(#afterBtns:not(.hidden)) #score.open{bottom:100%;max-height:260px}   /* 開いても「次のハンド」に重ならないようにする */
+
+/* =========================================================
+   斜めから見た台（12/30、緑の台＝練習とトーナメントの6〜4人）。#table.tl のときだけ効く
+   ・卓を席から見下ろす角度の絵にして、手前は画面の外まで続ける。カードを大きく、背景は静かに
+   ・数字は3種類を形で分ける：ポット＝金の枠、持ち点＝小さい金の枠（降りた人は暗い枠）、賭けた額＝枠なし
+   ・大きさは全部 --s（卓の高さから決める倍率。app.js の fitTilt）を掛ける
+   ========================================================= */
+@font-face{font-family:Shp;src:url(fonts/shippori-latin.woff2) format("woff2");font-weight:700;font-display:swap;unicode-range:U+0020-007E,U+2212,U+FF0B}
+@font-face{font-family:Shp;src:url(fonts/shippori-japanese.woff2) format("woff2");font-weight:700;font-display:swap;unicode-range:U+3000-9FFF}
+:root{--shp:Shp,"Hiragino Mincho ProN","Yu Mincho","Noto Serif CJK JP",serif}
+.tlBg{display:none;position:absolute;left:-6px;right:-6px;top:var(--imY,-12%);height:var(--bgH,124%);pointer-events:none;background:url(table/tilt_green.webp?v=1) 50% 0/var(--imW,133%) var(--imH,100%) no-repeat,url(table/room_club.jpg?v=1) 50% var(--rmY,0)/var(--rmW,100%) auto no-repeat #0b0705;
+  -webkit-mask:linear-gradient(transparent,#000 9%);mask:linear-gradient(transparent,#000 9%);transition:opacity .35s}
+.tl .tlBg{display:block}
+.st2 .tlBg{background-image:url(table/tilt_gold.webp?v=1),url(table/room_gold.jpg?v=1);background-color:#080706}
+.st1 .tlBg{background-image:url(table/tilt_neon.webp?v=1),url(table/room_neon.jpg?v=1);background-color:#0a0810}
+#table.tl:has(.felt.lightup)>.tlBg{animation:stLight 1.3s ease-out both}
+html:has(#table.tl),body:has(#table.tl){overflow:clip}   /* 台の絵は下の余白まで敷くが、画面がずれて動くことはないようにする */
+#game:has(#table.tl){overflow:visible}
+#game:has(#table.tl) header{background:none;border-color:transparent;position:relative;z-index:1}
+#game:has(#table.tl) #bottom{position:relative;z-index:4}
+#table.tl{--s:1;--b:min(calc(var(--s)*1.05),1.02)}
+#game:has(#table.tl) #modeLabel{color:#f2ecdc}
+#table.tl .felt,#table.tl .feltEm{visibility:hidden}
+#table.tl #sdFx .feltEm{visibility:visible}
+/* 場のカード：卓に寝かせる */
+#table.tl #board{top:calc(var(--A)*.487);gap:calc(5px*var(--b));transform:translate(-50%,-50%) perspective(330px) rotateX(44deg)}
+#table.tl #board .card{width:calc(60px*var(--b));height:calc(91px*var(--b));font-size:calc(31px*var(--b));border-radius:calc(9px*var(--b));box-shadow:0 3px 7px rgba(0,0,0,.45)}
+#table.tl #board .card .s{font-size:calc(33px*var(--b))}
+#table.tl #board .card:not(.back):not(.empty)>span:not(.s){font-size:1em}
+#table.tl #board .card:not(.back):not(.empty)>span.s{font-size:.72em}
+#table.tl #board .card.court:not(.back):not(.empty)>span:not(.s){font-size:.76em}
+#table.tl #board .card.court:not(.back):not(.empty)>span.s{font-size:.6em}
+#table.tl #board .card.empty{border:1.2px solid rgba(225,235,215,.16);background:rgba(0,0,0,.1);box-shadow:none}
+#table.tl.st2 #board .card.empty{border-color:rgba(230,198,116,.22)}
+#table.tl.st2 .potBox:not(.result)>div::before{background:rgba(10,8,6,.55)!important}
+#table.tl.st2 .betchip b::before{background:radial-gradient(closest-side,rgba(6,5,4,.8),rgba(6,5,4,.4) 60%,transparent)}
+#table.tl.st1 #board .card.empty{border-color:rgba(120,210,235,.26)}
+#table.tl.st1 .betchip b::before{background:radial-gradient(closest-side,rgba(14,4,30,.78),rgba(14,4,30,.4) 60%,transparent)}
+/* 自分の手札 */
+#table.tl #myHand{left:50%;top:calc(var(--A)*.868)}
+#table.tl #myHand .card{width:calc(106px*var(--b));height:calc(148px*var(--b));font-size:calc(41px*var(--b));border-radius:calc(11px*var(--b));box-shadow:0 6px 14px rgba(0,0,0,.5)}
+#table.tl #myHand .card+.card{margin-left:calc(-38px*var(--b))}
+/* 席 */
+/* 奥の席ほど小さく（--q：席ごとの倍率。d1＝手前の左右、d2＝奥の左右、d3＝正面） */
+#table.tl .d1{--q:calc(var(--s)*.92)} #table.tl .d2{--q:calc(var(--s)*.82)} #table.tl .d3{--q:calc(var(--s)*.78)}
+#table.tl .seat.face{width:calc(78px*var(--q));height:calc(78px*var(--q));margin:calc(-39px*var(--q)) 0 0 calc(-39px*var(--q))}
+#table.tl .seat.face .faceImg::after{content:"";position:absolute;inset:0;border-radius:50%;background:linear-gradient(transparent 62%,rgba(8,5,3,.85) 88%)}
+.tl .nm{position:absolute;left:50%;bottom:calc(3px*var(--q));transform:translateX(-50%);z-index:3;white-space:nowrap;font:700 calc(13px*var(--q))/1.2 var(--shp);letter-spacing:.14em;text-indent:.14em;color:#f0dfb4;text-shadow:0 0 3px #000,0 1px 3px #000,0 0 7px #000}
+.tl .folded .nm,.tl .out .nm{color:#a2967a}
+#table.tl .seat.face .info{--c:polygon(6px 0,calc(100% - 6px) 0,100% 6px,100% calc(100% - 6px),calc(100% - 6px) 100%,6px 100%,0 calc(100% - 6px),0 6px);
+  left:50%;right:auto;bottom:calc(-26px*var(--q));transform:translateX(-50%);justify-content:center;padding:calc(3px*var(--q)) calc(9px*var(--q)) calc(4px*var(--q));border:0;border-radius:0;isolation:isolate;clip-path:var(--c);background:#c39c4b}
+#table.tl .seat.face .info::before{content:"";position:absolute;inset:1.2px;z-index:-1;clip-path:var(--c);background:linear-gradient(#1d150d,#0b0705)}
+#table.tl .seat.face.folded .info,#table.tl .seat.face.out .info{background:#5a4826}
+#table.tl .seat.face .info b{font:700 calc(22px*var(--q))/1.1 var(--shp);font-variant-numeric:lining-nums tabular-nums;letter-spacing:0;position:relative;top:-1px}
+#table.tl .seat.me{width:calc(96px*var(--s));height:calc(96px*var(--s));margin:calc(-48px*var(--s)) 0 0 calc(-48px*var(--s))}
+#table.tl .seat.me .info b{font:700 calc(27px*var(--s))/1.1 var(--shp);font-variant-numeric:lining-nums tabular-nums;letter-spacing:0}
+#table.tl .seat.me.wide .info b{font-size:calc(24px*var(--s))}
+#table.tl .seat.me.long .info b{font-size:calc(22px*var(--s))}
+#table.tl .seat.me .info small{font:700 calc(13px*var(--s))/1.15 var(--shp)}
+#table.tl .seat.face .typ{bottom:auto;top:calc(18px*var(--q))}
+#table.tl .seat.face .mini:not(.show){top:calc(-3px*var(--q));right:calc(-17px*var(--q))}
+#table.tl .seat.face.sr .mini:not(.show){right:auto;left:calc(-17px*var(--q))}
+#table.tl .seat.face .mini .card.back{width:calc(23px*var(--q));height:calc(32px*var(--q))}
+/* チップ */
+.c3s{display:block;position:relative;--cw:calc(26.5px*var(--q,var(--s,1)))}
+.c3p{display:block;position:relative;width:var(--cw);height:calc(var(--cw)*(.793 + .153*var(--n)));margin:0 auto}
+.c3p::before{content:"";position:absolute;left:4%;right:-14%;bottom:-8%;height:calc(var(--cw)*.76);border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,.6),rgba(0,0,0,.35) 60%,transparent)}
+.c3{position:absolute;left:0;bottom:calc(var(--cw)*.153*var(--i));width:var(--cw);height:calc(var(--cw)*.793);background:center/100% 100% no-repeat}
+.pot3{--cw:calc(34px*var(--s,1));width:calc(var(--cw)*2.12);height:calc(var(--cw)*2.05)}
+.pot3 .c3p{position:absolute;margin:0}
+.pot3 .c3p:nth-child(1){right:0;bottom:calc(var(--cw)*.47)}
+.pot3 .c3p:nth-child(2){left:0;bottom:calc(var(--cw)*.47)}
+.pot3 .c3p:nth-child(3){left:calc(var(--cw)*.56);bottom:0}
+.pot3.n1 .c3p:nth-child(1){right:calc(var(--cw)*.56);bottom:calc(var(--cw)*.2)}
+.pot3.n2 .c3p:nth-child(1){right:calc(var(--cw)*.12);bottom:calc(var(--cw)*.3)}
+.pot3.n2 .c3p:nth-child(2){left:calc(var(--cw)*.08);bottom:0}
+/* 賭けた額：チップと数字だけ */
+#table.tl .betchip{display:block;transform:translate(-50%,-100%);text-align:center;isolation:isolate}
+#table.tl .betchip b{position:relative;display:inline-block;margin-top:1px;padding:0;border-radius:0;box-shadow:none;background:none;white-space:nowrap;font:700 calc(19px*var(--q,var(--s)))/1.05 var(--shp);font-variant-numeric:lining-nums tabular-nums;color:#ffe9b4;text-shadow:0 1px 2px rgba(0,0,0,.8)}
+#table.tl .betchip b::before{content:"";position:absolute;inset:-5px -10px;z-index:-1;background:radial-gradient(closest-side,rgba(3,18,12,.75),rgba(3,18,12,.4) 60%,transparent)}
+#table.tl .potBox:not(.result){--p:calc(var(--s)*.93)}
+/* ポット：細い金の枠。チップの山は枠の上に積む */
+#table.tl .potBox:not(.result){top:calc(var(--A)*.4);left:50%;transform:translate(-50%,-50%);display:block;background:none;box-shadow:none;border-radius:0;padding:0;isolation:isolate}
+#table.tl .potBox:not(.result) .pot3{position:absolute;left:50%;bottom:calc(100% + 5px*var(--p));transform:translateX(-50%)}
+#table.tl .potBox:not(.result)>div{position:relative;display:flex;align-items:baseline;justify-content:center;gap:calc(9px*var(--p));padding:calc(3px*var(--p)) calc(18px*var(--p)) calc(4px*var(--p));white-space:nowrap}
+#table.tl .potBox:not(.result)>div::before,#table.tl .potBox:not(.result)>div::after{content:"";position:absolute;inset:0;z-index:-1;--k:calc(9px*var(--p));--o:calc(9px*var(--p) + .6px);--b:1.4px}
+#table.tl.st1 .potBox:not(.result)>div::before{background:rgba(12,4,26,.5)!important}
+#table.tl .potBox:not(.result)>div::before{background:rgba(3,18,12,.38);clip-path:polygon(var(--k) 0,calc(100% - var(--k)) 0,100% var(--k),100% calc(100% - var(--k)),calc(100% - var(--k)) 100%,var(--k) 100%,0 calc(100% - var(--k)),0 var(--k))}
+#table.tl .potBox:not(.result)>div::after{background:#d3ab54;clip-path:polygon(evenodd,var(--k) 0,calc(100% - var(--k)) 0,100% var(--k),100% calc(100% - var(--k)),calc(100% - var(--k)) 100%,var(--k) 100%,0 calc(100% - var(--k)),0 var(--k),var(--k) 0,
+  var(--o) var(--b),calc(100% - var(--o)) var(--b),calc(100% - var(--b)) var(--o),calc(100% - var(--b)) calc(100% - var(--o)),calc(100% - var(--o)) calc(100% - var(--b)),var(--o) calc(100% - var(--b)),var(--b) calc(100% - var(--o)),var(--b) var(--o),var(--o) var(--b),var(--k) 0)}
+#table.tl .potBox:not(.result) small{font:700 calc(18px*var(--p))/1.2 var(--shp);letter-spacing:.1em;color:#ecd59a}
+#table.tl .potBox:not(.result) b{font:700 calc(31px*var(--p))/1.15 var(--shp);font-variant-numeric:lining-nums tabular-nums;letter-spacing:.01em;color:#fff;text-shadow:0 2px 3px rgba(0,0,0,.6)}
+#table.tl .potBox.result{top:calc(var(--A)*.487 - 42px*var(--b));transform:translate(-50%,-100%)}   /* 下の端を場のカードの上にそろえる（低い画面で「＋1,250」がカードに隠れていた） */
+#table.tl .potBox.result .wrow span{font-family:var(--shp);font-variant-numeric:lining-nums}
+/* ショーダウンへの切り替わり：斜めの台の絵を消しながら、ディーラー視点の台を出す */
+#game.sdv #table.tl>.tlBg{opacity:0}
+#sdFx .tlBg{display:block;left:0;right:0;top:calc(var(--imY,-12%) + 2px);transition:opacity .35s}
+#sdFx.far .tlBg{opacity:0}
+.tl #sdFx .sdPlane{opacity:0;transition:transform .5s cubic-bezier(.6,.02,.2,1),opacity .3s}
+.tl #sdFx.far .sdPlane{opacity:1}
+.tl .sdChips .pot3{--cw:30px;position:absolute;left:0;bottom:-16px;transform:translateX(-50%)}
+.tl .sdPot,.tl .sdRes p b{font-family:var(--shp);font-variant-numeric:lining-nums tabular-nums}
+.tl .sdPot small{font:700 15px/1 var(--shp);letter-spacing:.1em}
+#table.tl .seat.me .bubble{top:calc(-9px*var(--s))}
+/* 自分の賭けた額：場のカードと自分の丸の間が狭いので、数字をチップの横に置く */
+#table.tl .betchip.mine{display:flex;transform:translate(-50%,-50%);align-items:center;gap:calc(5px*var(--s))}
+#table.tl .betchip.mine .c3s{flex:none}
+/* 下の操作（お手本の配置）：手札を画面の下まで下げた分、ボタンは右の端に縦に並べて、手札に重ねない */
+#game:has(#table.tl) #bottom{height:148px}
+#game:has(#table.tl) #controls{margin-top:auto}
+#game:has(#table.tl) #mainBtns{width:112px;height:290px}
+#game:has(#table.tl) #bRaise{right:18px;bottom:117px}
+#game:has(#table.tl) #bFold{right:18px;bottom:203px}
+#game:has(#table.tl) #rCancel{right:18px;bottom:117px}
+#game:has(#table.tl) #afterBtns #bNext{position:absolute;right:12px;bottom:10px;width:96px;height:96px;min-width:0;padding:0;border-radius:50%;font-size:15px;letter-spacing:0;z-index:15}
+#game:has(#table.tl):not(.sdv) #controls .reserve{position:absolute;right:12px;bottom:190px;white-space:nowrap;max-width:none;height:46px;font-size:13px;padding:0 16px}
+/* 採点の帯：場のカードと手札の間。賭けた額の右に置く */
+#game:has(#table.tl):not(.sdv) #bottom #score:not(.open){position:absolute;left:31%;right:10px;margin:0!important;top:calc(var(--A)*.591 - var(--H) - 21px)}
+#game:has(#table.tl):not(.sdv) #bottom:has(#mainBtns:not(.hidden)):not(:has(#bReserve:not(.hidden))) #score:not(.open){right:100px}
+#game:has(#table.tl):not(.sdv) #bottom #score.open{left:10px;right:10px;margin:0!important;bottom:auto;top:calc(var(--A)*.591 - var(--H) - 21px);max-height:200px;z-index:20}
+/* 今の役・役の強さ：自分の丸の下 */
+#game:has(#table.tl):not(.sdv) #handBadge{bottom:72px;width:98px}
+#game:has(#table.tl):not(.sdv) #handBadge.pill2{width:auto;bottom:80px;padding:0 8px 0 10px;font-size:12px;gap:5px}
+#game:has(#table.tl):not(.sdv) #handBadge .gems{width:98px!important}
+#game:has(#table.tl):not(.sdv) #handBadge .gems i:not(.q):not(.top){width:6px;height:6px}
+#game:has(#table.tl):not(.sdv) #handBadge b{font-size:21px!important;letter-spacing:0}
+#game:has(#table.tl):not(.sdv) #handBadge.s5 b{font-size:18px!important}
+#game:has(#table.tl):not(.sdv) #handBadge.m b{font-size:15.5px!important}
+#game:has(#table.tl):not(.sdv) #handBadge.l b{font-size:15.5px!important;line-height:1.15;text-align:left}
+#game.low:has(#table.tl):not(.sdv) #handBadge.l b{font-size:10.5px!important}
+#game.low #handBadge.l b br{display:none}
+#game:has(#table.tl):not(.sdv) #handBadge.none b{font-size:16px!important;letter-spacing:.06em}
+#table.tl .seat.face .bubble{font-size:calc(11.5px*var(--q)/var(--s)*1.02);padding:1px 8px}
+.tl .potBox .pot3{--cw:calc(31px*var(--s))}
+#table.tl .dealer{width:18px;height:18px;font-size:10px}
+#table.tl .seat.face .typ{white-space:nowrap}
+/* ネオンの部屋では、時計のまわりの色も部屋に合わせる */
+body:has(#game:not(.hidden) #table.tl.st1){background:#08070d!important}
+body:has(#game:not(.hidden) #table.tl.st2){background:#070605!important}
+/* 自分の番の間は採点の帯が狭いので、「プリフロップ」の札を外して2行まで読めるようにする（押すと全文） */
+#game:has(#table.tl):not(.sdv) #bottom:has(#mainBtns:not(.hidden)):not(:has(#bReserve:not(.hidden))) #score:not(.open):not(:empty){height:42px;flex-basis:42px;margin-top:-4px!important}
+#game:has(#table.tl):not(.sdv) #bottom:has(#mainBtns:not(.hidden)):not(:has(#bReserve:not(.hidden))) #score:not(.open) .tag{display:none}
+#game:has(#table.tl):not(.sdv) #bottom:has(#mainBtns:not(.hidden)):not(:has(#bReserve:not(.hidden))) #score:not(.open) .srow>span:last-child{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-size:12px;line-height:1.35}
+/* 縦が短い画面 */
+#game.low:has(#table.tl) #bCall{width:88px;height:88px}
+#game.low:has(#table.tl) #bRaise,#game.low:has(#table.tl) #bFold,#game.low:has(#table.tl) #rCancel{width:64px;height:64px;font-size:11.5px}
+#game.low:has(#table.tl) #bRaise,#game.low:has(#table.tl) #rCancel{bottom:104px}
+#game.low:has(#table.tl) #bFold{bottom:174px}
+#game.low:has(#table.tl) #bCall{font-size:14.5px}
+#endCoins .nw{white-space:nowrap}

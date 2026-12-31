@@ -1,5 +1,5 @@
 'use strict';
-const APP_VERSION = '20261231011603';
+const APP_VERSION = '20261231150837';
 // iPhone のホーム画面アプリは古い版を覚えていることがあるので、開いたときに新しい版があれば読み直す
 (async () => {
   try {
@@ -523,6 +523,7 @@ function updateResume() {
   const o = loadTour(); clearTimeout(updateResume.t);
   $('realT').textContent = o ? '続きから' : '実戦';
   $('realS').textContent = o ? `${TABLES[o.table].name}　Lv${o.level}　残り${o.players.filter(p => !p.out).length}人` : 'トーナメント';
+  $('btnGiveUp').parentNode.classList.toggle('resume', !!o);
   $('btnGiveUp').classList.toggle('hidden', !o); $('btnGiveUp').textContent = 'あきらめる'; $('btnGiveUp').classList.remove('sure');
 }
 function giveUp() {   // 押し間違えないように、2回押したらやめる。参加費は戻らず、段級位は動かない
@@ -1071,7 +1072,7 @@ function showMiniGame(g) {
 
 function getCoins() { const v = +lsGet(LS_COINS); return isFinite(v) && lsGet(LS_COINS) !== null ? v : START_COINS; }
 function setCoins(v) { lsSet(LS_COINS, String(v)); updateCoinBox(); }
-function updateCoinBox() { const el = $('coinBox'); if (el) el.innerHTML = `🪙 <b>${getCoins().toLocaleString()}</b> コイン`; }
+function updateCoinBox() { const el = $('coinBox'); if (el) el.innerHTML = `<i class="gCoin"></i><b>${getCoins().toLocaleString()}</b>`; }
 // ---- 練習モードの相手を選ぶ（12/17）：二つ名がついた人だけ指名できる。指名しない席はランダム ----
 const LS_PICK = 'pokerPick';
 const PK = { picks: [null, null, null, null, null], slot: null };
@@ -1165,7 +1166,7 @@ function localHands() {
   const all = [].concat(...Object.values(getHandCache()), getPending()); const seen = new Set();
   return all.filter(h => h && h.result && !seen.has(h.id) && seen.add(h.id)).sort((a, b) => (a.t < b.t ? -1 : 1));
 }
-function updateAchBtn() { let n = 0; try { n = Object.keys(JSON.parse(lsGet(LS_ACH) || '{}')).length; } catch (e) { } const b = $('btnAch'); if (b) { const sm = b.querySelector('small'); if (sm) sm.textContent = `実績 ${n}/${ACH.length}`; } }
+function updateAchBtn() { let n = 0; try { n = Object.keys(JSON.parse(lsGet(LS_ACH) || '{}')).length; } catch (e) { } const b = $('btnAch'); if (b) { const sm = b.querySelector('small'); if (sm) sm.textContent = `${n}/${ACH.length}`; } }
 function showAch() {
   let got = {}; try { got = JSON.parse(lsGet(LS_ACH) || '{}'); } catch (e) { }
   const groups = [...new Set(ACH.map(a => a[1]))];
@@ -2495,9 +2496,9 @@ const SEAT_XY = [[17, 89], [10.5, 44], [10.5, 18.5], [50, 10.5], [89.5, 18.5], [
 const BET_XY  = [[42, 76], [26, 37.4], [27, 30], [50, 24.4], [73, 30], [74, 37.4]];   // 6人とも賭けても、賭けた額どうし・顔の下の札・ポットと重ならない位置（12/29）
 // 斜めから見た台（12/30、緑の台だけ）：席・賭けた額・ボタンの位置。#table の %。台の絵 table/tilt_green.webp など と一緒に決めた
 // 縦は「卓の上の端から画面の下の端まで」を 719 としたときの位置（お手本の画面の寸法に合わせた。12/30）
-const TILT = { seat: [[14.3, 508], [10.5, 244], [10.5, 118], [50, 62], [89.5, 118], [89.5, 244]],
+const TILT = { seat: [[14.3, 508], [10.5, 238], [10.5, 115], [50, 62], [89.5, 115], [89.5, 238]],
   bet: [[14.5, 425], [29.5, 257], [32.5, 194], [50, 166], [67.5, 194], [70.5, 257]],
-  btn: [[28.6, 490], [4, 318], [22.6, 156], [61, 132], [77.4, 156], [96, 318]], mid: 262, hand: 622 };
+  btn: [[28.6, 490], [21.6, 257], [22.6, 156], [61, 132], [77.4, 156], [78.4, 257]], mid: 262, hand: 622 };
 // 部屋の絵の置き方：[絵の中の目印の高さ（0〜1）, それを画面のどこ（719 のうち）に置くか]。0＝会員制の部屋（壁の明かり）、1＝夜の街のラウンジ（窓の光）、2＝黒と金の特別室（壁の明かり）
 const TILT_ROOM = { 0: [.35, 106], 1: [.5, 152], 2: [.41, 108] };
 const TILT_H = 719, tiltA = () => $('table').clientHeight + 152;   // 152：下の操作の欄の高さ
@@ -2951,7 +2952,7 @@ $('pickGo').onclick = startPicked;
 $('pickClose').onclick = () => $('pickBox').classList.add('hidden');
 $('tableList').addEventListener('click', (e) => { const b = e.target.closest('[data-tbl]'); if (!b || b.disabled) return; $('tableBox').classList.add('hidden'); startGame('real', +b.dataset.tbl); });
 $('tableClose').onclick = () => $('tableBox').classList.add('hidden');
-updateCoinBox();
+updateCoinBox(); $('miniArt').innerHTML = diceSVG(5) + diceSVG(1);   // ミニゲームのボタンのサイコロ（丁半と同じ絵）
 updateRankBox();
 updateResume(); $('btnGiveUp').onclick = giveUp;
 $('btnBack').onclick = () => { updateRankBox(); updateResume(); G.token++; G.handOver = true; if (hasSdv()) sdvClose(); $('game').classList.add('hidden'); $('start').classList.remove('hidden'); sendPending(); evStart(800); };

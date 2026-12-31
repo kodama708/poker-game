@@ -433,8 +433,6 @@ body.mode-real #game #score{display:none}
 .seat.face .mini .card{width:33px;height:46px;font-size:16px}
 
 /* 段級位（12/17） */
-#rankBox{background:linear-gradient(#21180f,#140f0b);border:1px solid rgba(216,178,90,.35);border-radius:14px;padding:10px 14px;text-align:center}
-#rankBox small{display:block;font-size:11px;color:var(--muted);letter-spacing:.15em}
 .rankName{font:700 30px/1.2 "Hiragino Mincho ProN","Yu Mincho",Georgia,serif;color:var(--gold2);text-shadow:0 2px 12px rgba(216,178,90,.35)}
 .rankBar{height:8px;border-radius:4px;background:#2a2118;overflow:hidden;margin:6px 8px 3px}
 .rankBar i{display:block;height:100%;background:linear-gradient(90deg,var(--gold3),var(--gold2));transition:width .6s}
@@ -455,7 +453,6 @@ body.mode-real #game #score{display:none}
 .ach small{font-size:11px;color:var(--muted);line-height:1.4}
 
 /* コインと卓（12/17） */
-#coinBox{text-align:center;font-size:14px;color:#c9b58a;margin-top:-6px} #coinBox b{font-size:18px;color:var(--gold2)}
 #endCoins{font-size:12px;color:#c9b58a;margin:-4px 0 12px;line-height:1.6} #endCoins b{font-size:16px;color:var(--gold2)}
 #tableBox{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(5,4,3,.72);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
 .tableCard{width:min(88vw,340px);padding:16px 14px 12px;border-radius:18px;background:linear-gradient(#21180f,#120d09);border:1px solid #8a6a2a;box-shadow:0 12px 40px rgba(0,0,0,.7);animation:aPop .22s ease-out both}
@@ -817,42 +814,79 @@ body{position:fixed;inset:0;padding:calc(env(safe-area-inset-top) + 16px) 0 env(
 #hands,#hand{padding-left:14px;padding-right:14px}
 #draw{height:100%;min-height:0}
 
-/* ホーム画面（12/21）：エッジポーカーのホームを参考に、説明文をなくして役割で大きさを分ける
-   上の帯（コイン・メニュー）→ 真ん中の主役（段級位）と小さな丸いアイコン → 下に遊ぶボタン（実戦を大きく） */
-#start{padding:0 16px 12px;gap:0}
+/* ホーム画面（12/31 作り直し）：上＝自分の記録、下＝遊ぶもの。見せたいのはこの2つで、部屋と台は背景なので一段暗くする
+   ・枠は2段階：強い金＝段級位と実戦、細く暗い金（.thin）＝分析・実績・練習・ミニゲーム。コインとメニューは枠なし
+   ・部屋と台の絵は画面の下から測って置く（縦の長さが変わっても、台のふちと遊ぶボタンの位置関係を保つ） */
+@font-face{font-family:ShpH;src:url(fonts/home-700.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:ShpH;src:url(fonts/home-500.woff2) format("woff2");font-weight:500;font-display:swap}
+#start{--mj:ShpH,"Hiragino Mincho ProN","Yu Mincho","Noto Serif CJK JP",serif;padding:0 16px 14px;gap:0;isolation:isolate;--sb:env(safe-area-inset-bottom)}
+body.shortView #start{--sb:4px}
+.hmBg{position:fixed;inset:0;z-index:-1;overflow:hidden;background:#0b0705;pointer-events:none}
+.hmBg i{position:absolute;display:block}
+.hmRoom{left:50%;bottom:calc(95px + var(--sb));width:640px;height:640px;margin-left:-320px;background:url(table/room_home.jpg?v=1) center/100% 100%;-webkit-mask:linear-gradient(transparent,#000 22%);mask:linear-gradient(transparent,#000 22%)}
+.hmTop{inset:0 0 auto;height:200px;background:linear-gradient(#0b0705 28%,rgba(11,7,5,.5) 62%,transparent)}
+.hmTable{left:50%;bottom:calc(-1047px + var(--sb));width:860px;height:1654px;margin-left:-430px;background:url(table/tilt_green.webp?v=1) center/100% 100%}
+.hmLow{inset:auto 0 0;height:330px;background:linear-gradient(transparent,rgba(3,10,7,.55) 60%,rgba(3,8,6,.8))}
+@media (min-width:640px){.hmBg{left:50%;right:auto;width:640px;margin-left:-320px;-webkit-mask:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent);mask:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent)}}
+/* 角を落とした枠：外側の色が枠、::before が中の色。影は切り抜かれるので、外の .octS でつける */
+.oct{--k:11px;--ln:1.4px;--oc:polygon(var(--k) 0,calc(100% - var(--k)) 0,100% var(--k),100% calc(100% - var(--k)),calc(100% - var(--k)) 100%,var(--k) 100%,0 calc(100% - var(--k)),0 var(--k));
+  position:relative;isolation:isolate;border:0;border-radius:0;clip-path:var(--oc);background:linear-gradient(160deg,#f0d48a,#b98d3c 38%,#8a6526 62%,#dcb765)}
+.oct::before{content:"";position:absolute;inset:var(--ln);z-index:-2;clip-path:var(--oc);background:var(--in,linear-gradient(170deg,#21170d,#0c0805))}
+.oct.thin{--ln:1px;background:linear-gradient(160deg,#a5834a,#6b5126 45%,#8d6d36)}
+.octS{filter:drop-shadow(0 7px 10px rgba(0,0,0,.6))}
+.octS>.oct:active::before{filter:brightness(1.35)}
 .homeTop{flex:0 0 auto;display:flex;align-items:center;gap:8px;height:44px}
-.coinPill{display:flex;align-items:center;gap:6px;height:34px;padding:0 14px;border-radius:17px;
-  background:linear-gradient(#21180f,#140f0b);border:1px solid rgba(216,178,90,.4);font-size:12px;color:#c9b58a;margin:0}
-.coinPill b{font-size:16px;color:var(--gold2)}
-.homePend{flex:1;min-width:0;font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
-.roundBtn{flex:0 0 40px;width:40px;height:40px;margin-left:auto;border-radius:50%;display:flex;align-items:center;justify-content:center;
-  background:linear-gradient(#21180f,#140f0b);border:1px solid rgba(216,178,90,.4)}
-.roundBtn svg{width:22px;height:22px;fill:none;stroke:var(--gold2);stroke-width:2;stroke-linecap:round}
-.homeMid{flex:1 1 0;min-height:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:22px}
-#start #rankBox{width:min(78%,300px);padding:22px 18px 18px;border-radius:20px;border-color:rgba(216,178,90,.55);
-  box-shadow:0 10px 30px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.06)}
-#start #rankBox small{font-size:12px}
-#start .rankName{font-size:52px;line-height:1.25}
-#start .rankBar{height:10px;border-radius:5px;margin:10px 4px 6px}
-#start .rankPts{font-size:12px}
-.homeIcons{display:flex;justify-content:center;gap:22px}
-.homeIcon{background:none;padding:0;display:flex;flex-direction:column;align-items:center;gap:6px;width:72px}
-.hiC{width:60px;height:60px;border-radius:50%;display:flex;align-items:center;justify-content:center;
-  background:linear-gradient(#2a1f14,#150f0a);border:2px solid #b38a3e;box-shadow:0 4px 10px rgba(0,0,0,.5)}
-.hiC svg{width:28px;height:28px;fill:none;stroke:var(--gold2);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.hiC svg .dot{fill:var(--gold2);stroke:none}
-.homeIcon small{font-size:11px;color:#c9b58a;white-space:nowrap}
-.homePlay{flex:0 0 auto;display:flex;flex-direction:column;gap:10px}
-.playBig{position:relative;overflow:hidden;height:104px;border-radius:20px;text-align:left;padding:0 24px;
-  display:flex;flex-direction:column;justify-content:center;
-  background:linear-gradient(135deg,#7a1d1d,#3e0d0f);border:1px solid rgba(216,178,90,.6);
-  box-shadow:0 8px 22px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.12)}
-.playBig b{font:700 30px/1.2 "Hiragino Mincho ProN","Yu Mincho",Georgia,serif;color:var(--gold2);letter-spacing:.12em}
-.playBig span{font-size:12px;color:#e7cfa0;letter-spacing:.15em;margin-top:2px}
-.playSuit{position:absolute;right:14px;top:50%;transform:translateY(-50%) rotate(-12deg);font-style:normal;font-size:92px;line-height:1;color:rgba(243,220,154,.16)}
-.playSmall{height:56px;border-radius:16px;background:linear-gradient(135deg,#1d4a33,#0f2a1d);border:1px solid rgba(216,178,90,.45);
-  box-shadow:0 6px 16px rgba(0,0,0,.5)}
-.playSmall b{font-size:18px;color:var(--gold2);letter-spacing:.2em}
+.coinPill{display:flex;align-items:center;gap:8px;padding-left:2px}
+.coinPill b{font:700 19px/1 var(--mj);color:var(--gold2);letter-spacing:.02em}
+.gCoin{width:20px;height:20px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff0bd,#e2b650 45%,#96691f);box-shadow:inset 0 0 0 2px #b7852f,inset 0 0 0 3px rgba(255,240,190,.55)}
+.homePend{flex:1;min-width:0;font-size:11px;color:#c3b795;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+.roundBtn{flex:0 0 44px;width:44px;height:44px;margin:0 -8px 0 auto;padding:0;background:none;display:flex;align-items:center;justify-content:center}
+.roundBtn svg{width:26px;height:26px;fill:none;stroke:var(--gold2);stroke-width:2;stroke-linecap:round}
+.homeMid{flex:1 1 0;min-height:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:11px;padding-bottom:34px}
+.homeMid>*{width:min(100%,312px);flex:none}
+#rankBox{--k:13px;padding:19px 26px;text-align:center;--in:linear-gradient(170deg,#2b1d10,#120b06 60%,#1c120a)}
+#rankBox::after{content:"";position:absolute;inset:6px;z-index:-1;background:rgba(216,178,90,.45);
+  clip-path:polygon(evenodd,var(--k) 0,calc(100% - var(--k)) 0,100% var(--k),100% calc(100% - var(--k)),calc(100% - var(--k)) 100%,var(--k) 100%,0 calc(100% - var(--k)),0 var(--k),var(--k) 0,calc(var(--k) + .4px) 1px,1px calc(var(--k) + .4px),1px calc(100% - var(--k) - .4px),calc(var(--k) + .4px) calc(100% - 1px),calc(100% - var(--k) - .4px) calc(100% - 1px),calc(100% - 1px) calc(100% - var(--k) - .4px),calc(100% - 1px) calc(var(--k) + .4px),calc(100% - var(--k) - .4px) 1px,calc(var(--k) + .4px) 1px)}
+#rankBox small{display:block;font:500 13.5px/1.2 var(--mj);letter-spacing:.3em;color:#cdb27a;margin-right:-.3em}
+#rankBox .rankName{font:700 66px/1.16 var(--mj);letter-spacing:.1em;margin-right:-.1em;background:linear-gradient(180deg,#fff2c6,#e4bd62 55%,#b58433);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none}
+#rankBox .rankBar{height:6px;border-radius:0;margin:8px 2px;background:rgba(216,178,90,.18)}
+#rankBox .rankPts{font:500 15px/1.2 var(--mj);color:#d9c391;letter-spacing:.06em}
+.homeIcons{display:flex;gap:11px}
+.homeIcons>*{flex:1 1 0;min-width:0;display:flex}
+.homeIcon{flex:1;min-width:0;height:66px;padding:0;display:flex;align-items:center;justify-content:center;gap:9px}
+.homeIcon svg{flex:none;width:27px;height:27px;fill:none;stroke:#ffe6a6;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.homeIcon b{font:700 18px/1.1 var(--mj);color:#ffebb8;letter-spacing:.06em;white-space:nowrap}
+.homeIcon small{font:700 15px/1.1 var(--mj);color:#e2c98f;margin-left:-4px;white-space:nowrap}
+.homePlay{flex:0 0 auto;display:flex;flex-direction:column;gap:11px}
+.playWrap{position:relative}
+.playBig{--k:14px;width:100%;height:122px;padding:0 24px;text-align:left;display:flex;flex-direction:column;justify-content:center;--in:linear-gradient(100deg,#7d1a1c,#52100f 48%,#1b0a07 78%)}
+.playBig .crown{position:absolute;right:1.4px;top:1.4px;bottom:1.4px;width:210px;z-index:-1;background:url(fx/home_crown.jpg?v=1) -20px -11px/250px auto no-repeat;
+  -webkit-mask:linear-gradient(90deg,transparent,#000 46%);mask:linear-gradient(90deg,transparent,#000 46%);clip-path:polygon(0 0,calc(100% - 13px) 0,100% 13px,100% calc(100% - 13px),calc(100% - 13px) 100%,0 100%)}
+.playBig b{font:700 40px/1.15 var(--mj);letter-spacing:.14em;color:#ffe9b0;text-shadow:0 2px 6px rgba(0,0,0,.6)}
+.playBig span{font:500 14px/1.3 var(--mj);letter-spacing:.14em;color:#f0d9a6;white-space:nowrap}
+/* 続きから：王冠は右へ寄せ、「あきらめる」は札の外（台の上）に出す */
+.resume .playBig b{font-size:32px;letter-spacing:.05em}
+.resume .playBig span{font-size:13px;letter-spacing:.02em}
+.resume .playBig .crown{width:180px;background-position:-19px -2px;background-size:215px auto}
+.giveUp{position:absolute;right:2px;top:-46px;height:44px;padding:0 10px;background:none;font:500 13.5px/1 var(--mj);color:#d9c79a;letter-spacing:.04em;text-shadow:0 1px 4px #000}
+.giveUp::before{content:"×";margin-right:5px;font-size:15px}
+.giveUp.sure{color:#fff;text-shadow:none;background:linear-gradient(#a32626,#7a1717) center/100% 34px no-repeat;border-radius:8px}
+.playRow{display:flex;gap:11px}
+.playRow>*{flex:1 1 0;min-width:0;display:flex}
+.playSmall{flex:1;min-width:0;height:84px;padding:0 0 0 16px;text-align:left;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:4px}
+.playSmall b{font:700 21px/1.15 var(--mj);letter-spacing:.03em;color:#f6dfa4;white-space:nowrap}
+.playSmall span{font:500 11.5px/1.2 var(--mj);color:#cdb98a;white-space:nowrap}
+.pArt{position:absolute;right:0;top:0;bottom:0;width:56px;z-index:-1}
+.pArt i{position:absolute;top:20px;left:1px;width:29px;height:43px;border-radius:4px;border:1.5px solid #f6efdd;background:url(cards/Q1.jpg) center/cover;box-shadow:0 3px 7px rgba(0,0,0,.6);transform:rotate(-9deg)}
+.pArt i+i{left:18px;background-image:url(cards/K0.jpg);transform:rotate(9deg)}
+.pArt svg{position:absolute;width:23px;height:23px;right:31px;bottom:10px;transform:rotate(-12deg)}
+.pArt svg+svg{right:9px;bottom:15px;transform:rotate(14deg)}
+/* 縦の短い画面：記録の札を詰めて、「あきらめる」と重ならないようにする */
+@media (max-height:740px){#rankBox{padding:13px 26px}#rankBox .rankName{font-size:50px}.homeIcon{height:54px}.homeMid{padding-bottom:42px}.playBig{height:104px}.playSmall{height:72px}.pArt i{top:14px}.hmRoom{bottom:calc(62px + var(--sb))}.hmTable{bottom:calc(-1078px + var(--sb))}}
+@media (max-height:620px){#rankBox{padding:9px 26px}#rankBox .rankName{font-size:38px}#rankBox .rankBar{margin:4px 2px}.homeIcon{height:46px}.homeMid{gap:8px}.playBig{height:88px}.playSmall{height:62px}.pArt i{top:9px}}
+/* 幅のせまい画面：絵が文字に重なるので、添え物の絵を小さくする・なくす */
+@media (max-width:380px){.playSmall{padding-left:13px}.playSmall b{font-size:19px}.pArt{transform:scale(.88);transform-origin:100% 60%}}
+@media (max-width:350px){.pArt{display:none}.playBig{padding:0 18px}.playBig b{font-size:32px}.playBig .crown,.resume .playBig .crown{width:130px;background-size:160px auto;background-position:-15px 4px}.resume .playBig b{font-size:26px}.resume .playBig span{font-size:12px}}
 #menuBox{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(5,4,3,.72);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
 .menuCard{display:flex;flex-direction:column;gap:10px}
 .menuCard h3{margin:0}
@@ -989,12 +1023,6 @@ body.shortView{padding-bottom:4px}
 /* 対決表が横の席の持ち点を隠さないように、表を詰め、決着のあいだは札の BTN などの印を外して短くする */
 
 /* ホームとミニゲームの組み直し（12/24）：ホームの下＝遊ぶもの（実戦・練習・ミニゲーム）、真ん中＝自分の記録。ミニゲームは選ぶ画面から入る */
-.playRow{display:flex;gap:10px}
-.playRow .playSmall{flex:1 1 0;min-width:0;height:72px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:0 6px}
-.playSmall span{font-size:11px;color:#cdbd97;letter-spacing:.06em}
-.playSmall.mini{background:linear-gradient(135deg,#2b2452,#17122e)}
-.playSmall.mini b{letter-spacing:.06em}
-.homeIcons{gap:44px}
 .mgMenu{display:flex;flex-direction:column;gap:14px;padding:10px 16px 16px}
 .mgMenu.hidden{display:none}
 .mgCard{position:relative;flex:1 1 0;min-height:128px;max-height:190px;overflow:hidden;border-radius:20px;border:1px solid rgba(216,178,90,.5);text-align:left;padding:0;
@@ -1082,11 +1110,6 @@ body.shortView{padding-bottom:4px}
 #bottom:has(#bReserve:not(.hidden)) #handBadge.l b{font-size:13px;letter-spacing:-.02em;padding-right:4px}
 #bottom:has(#bReserve:not(.hidden)) #handBadge.none b{font-size:16px}
 /* トーナメントの続き（12/25）：「続きから」の右に「あきらめる」 */
-.playWrap{position:relative}
-.playWrap .playBig{width:100%}
-.giveUp{position:absolute;right:16px;top:50%;transform:translateY(-50%);min-height:44px;padding:0 14px;border-radius:22px;font-size:13px;color:#e7cfa0;background:rgba(20,6,6,.55);border:1px solid rgba(216,178,90,.45)}
-.giveUp.sure{color:#fff;background:#8f1f1f}
-.playWrap:has(.giveUp:not(.hidden)) .playSuit{display:none}
 
 /* =========================================================
    ショーダウンの演出（12/29、showdown.js）：ディーラーの視点・同時にめくる・大きな勝ち負け
@@ -1308,11 +1331,13 @@ html:has(#table.tl),body:has(#table.tl){overflow:clip}   /* 台の絵は下の�
 /* 奥の席ほど小さく（--q：席ごとの倍率。d1＝手前の左右、d2＝奥の左右、d3＝正面） */
 #table.tl .d1{--q:calc(var(--s)*.92)} #table.tl .d2{--q:calc(var(--s)*.82)} #table.tl .d3{--q:calc(var(--s)*.78)}
 #table.tl .seat.face{width:calc(78px*var(--q));height:calc(78px*var(--q));margin:calc(-39px*var(--q)) 0 0 calc(-39px*var(--q))}
-#table.tl .seat.face .faceImg::after{content:"";position:absolute;inset:0;border-radius:50%;background:linear-gradient(transparent 62%,rgba(8,5,3,.85) 88%)}
-.tl .nm{position:absolute;left:50%;bottom:calc(3px*var(--q));transform:translateX(-50%);z-index:3;white-space:nowrap;font:700 calc(13px*var(--q))/1.2 var(--shp);letter-spacing:.14em;text-indent:.14em;color:#f0dfb4;text-shadow:0 0 3px #000,0 1px 3px #000,0 0 7px #000}
-.tl .folded .nm,.tl .out .nm{color:#a2967a}
+#table.tl .seat.face .faceImg::after{content:"";position:absolute;inset:0;border-radius:50%;background:linear-gradient(transparent 58%,rgba(8,5,3,.8) 80%,rgba(8,5,3,.95) 92%)}
+/* 名前（12/31）：前は小さくて、下側が点数の枠に隠れていた。枠を下げて、顔と枠の間に名前の場所を作る（顔は隠さない） */
+.tl .nm{position:absolute;left:50%;bottom:calc(-9px*var(--q));transform:translateX(-50%);z-index:3;white-space:nowrap;font:700 calc(17px*var(--q))/1 var(--shp);letter-spacing:.06em;text-indent:.06em;color:#fff4d6;text-shadow:0 0 3px #000,0 1px 3px #000,0 0 7px #000;
+  padding:calc(2px*var(--q)) calc(9px*var(--q)) calc(3px*var(--q));background:linear-gradient(90deg,transparent,rgba(8,5,3,.88) 18%,rgba(8,5,3,.88) 82%,transparent)}
+.tl .folded .nm,.tl .out .nm{color:#cfc19c}
 #table.tl .seat.face .info{--c:polygon(6px 0,calc(100% - 6px) 0,100% 6px,100% calc(100% - 6px),calc(100% - 6px) 100%,6px 100%,0 calc(100% - 6px),0 6px);
-  left:50%;right:auto;bottom:calc(-26px*var(--q));transform:translateX(-50%);justify-content:center;padding:calc(3px*var(--q)) calc(9px*var(--q)) calc(4px*var(--q));border:0;border-radius:0;isolation:isolate;clip-path:var(--c);background:#c39c4b}
+  left:50%;right:auto;bottom:calc(-39px*var(--q));transform:translateX(-50%);justify-content:center;padding:calc(3px*var(--q)) calc(9px*var(--q)) calc(4px*var(--q));border:0;border-radius:0;isolation:isolate;clip-path:var(--c);background:#c39c4b}
 #table.tl .seat.face .info::before{content:"";position:absolute;inset:1.2px;z-index:-1;clip-path:var(--c);background:linear-gradient(#1d150d,#0b0705)}
 #table.tl .seat.face.folded .info,#table.tl .seat.face.out .info{background:#5a4826}
 #table.tl .seat.face .info b{font:700 calc(22px*var(--q))/1.1 var(--shp);font-variant-numeric:lining-nums tabular-nums;letter-spacing:0;position:relative;top:-1px}
@@ -1412,3 +1437,7 @@ body:has(#game:not(.hidden) #table.tl.st2){background:#070605!important}
 #game.low:has(#table.tl) #bFold{bottom:174px}
 #game.low:has(#table.tl) #bCall{font-size:14.5px}
 #endCoins .nw{white-space:nowrap}
+
+/* 縦の短い画面：名前と点数の枠を少し詰めて、下の人の席の札に触れないようにする（12/31） */
+#game.low #table.tl .seat.face .info{bottom:calc(-34px*var(--q))}
+#game.low .tl .nm{bottom:calc(-3px*var(--q));font-size:calc(16px*var(--q))}

@@ -10,30 +10,31 @@
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="manifest" href="manifest.json">
 <title>ポーカー</title>
-<link rel="stylesheet" href="style.css?v=20261231011603">
+<link rel="stylesheet" href="style.css?v=20261231150837">
 </head>
 <body>
 
 <!-- モード選択 -->
 <section id="start" class="screen">
-  <!-- ホーム（12/21）：上の帯＝コインとメニュー、真ん中＝段級位と小さなアイコン、下＝遊ぶボタン（実戦を大きく） -->
+  <!-- ホーム（12/31）：上＝自分の記録（段級位・分析・実績）、下＝遊ぶもの（実戦を大きく）。後ろは卓と同じ隠れ家の部屋と台 -->
+  <div class="hmBg" aria-hidden="true"><i class="hmRoom"></i><i class="hmTop"></i><i class="hmTable"></i><i class="hmLow"></i></div>
   <div class="homeTop">
     <div id="coinBox" class="coinPill"></div>
     <span id="pendingStart" class="homePend"></span>
     <button id="btnMenu" class="roundBtn" aria-label="メニュー"><svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button>
   </div>
   <div class="homeMid">
-    <div id="rankBox"></div>
+    <div class="octS"><div id="rankBox" class="oct"></div></div>
     <div class="homeIcons">
-      <button id="btnStats" class="homeIcon"><span class="hiC"><svg viewBox="0 0 24 24"><path d="M5 20V12M10 20V6M15 20v-9M20 20V4M3 20h19"/></svg></span><small>分析</small></button>
-      <button id="btnAch" class="homeIcon"><span class="hiC"><svg viewBox="0 0 24 24"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3M12 14v4M8 20h8"/></svg></span><small>実績</small></button>
+      <div class="octS"><button id="btnStats" class="homeIcon oct thin"><svg viewBox="0 0 24 24"><path d="M5 20V12M10 20V6M15 20v-9M20 20V4M3 20h19"/></svg><b>分析</b></button></div>
+      <div class="octS"><button id="btnAch" class="homeIcon oct thin"><svg viewBox="0 0 24 24"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3M12 14v4M8 20h8"/></svg><b>実績</b><small></small></button></div>
     </div>
   </div>
   <div class="homePlay">
-    <div class="playWrap"><button class="playBig" data-mode="real"><b id="realT">実戦</b><span id="realS">トーナメント</span><i class="playSuit">♠</i></button><button id="btnGiveUp" class="giveUp hidden">あきらめる</button></div>
+    <div class="playWrap octS"><button class="playBig oct" data-mode="real"><i class="crown"></i><b id="realT">実戦</b><span id="realS">トーナメント</span></button><button id="btnGiveUp" class="giveUp hidden">あきらめる</button></div>
     <div class="playRow">
-      <button class="playSmall" data-mode="practice"><b>練習</b><span>キャッシュゲーム</span></button>
-      <button id="btnMini" class="playSmall mini"><b>ミニゲーム</b><span>コインで遊ぶ</span></button>
+      <div class="octS"><button class="playSmall oct thin" data-mode="practice"><b>練習</b><span>キャッシュゲーム</span><i class="pArt"><i></i><i></i></i></button></div>
+      <div class="octS"><button id="btnMini" class="playSmall oct thin"><b>ミニゲーム</b><span>コインで遊ぶ</span><i id="miniArt" class="pArt dice"></i></button></div>
     </div>
   </div>
   <!-- メニュー（≡）：普段使わない設定はここにしまう -->
@@ -204,12 +205,12 @@
   <button id="pickGo" class="act call">この相手で始める</button><button id="pickClose" class="act fold">やめる</button></div></div>
 <div id="tableBox" class="hidden"><div class="tableCard"><h3>卓を選ぶ</h3><div id="tableList"></div><button id="tableClose" class="act fold">やめる</button></div></div>
 <div id="toast" class="hidden"></div>
-<script src="courts.js?v=20261231011603"></script>
-<script src="faces.js?v=20261231011603"></script>
-<script src="roster.js?v=20261231011603"></script>
-<script src="reads.js?v=20261231011603"></script>
-<script src="app.js?v=20261231011603"></script>
-<script src="showdown.js?v=20261231011603"></script>
-<script src="draw.js?v=20261231011603"></script>
+<script src="courts.js?v=20261231150837"></script>
+<script src="faces.js?v=20261231150837"></script>
+<script src="roster.js?v=20261231150837"></script>
+<script src="reads.js?v=20261231150837"></script>
+<script src="app.js?v=20261231150837"></script>
+<script src="showdown.js?v=20261231150837"></script>
+<script src="draw.js?v=20261231150837"></script>
 </body>
 </html>
